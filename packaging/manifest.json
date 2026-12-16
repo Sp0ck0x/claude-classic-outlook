@@ -1,0 +1,134 @@
+{
+  "manifest_version": "0.3",
+  "name": "classic-outlook",
+  "display_name": "Classic Outlook",
+  "version": "0.5.0",
+  "description": "Read Classic Outlook on Windows (all accounts and folders, incoming and sent) and track orders in Excel.",
+  "long_description": "Connects Claude to the Classic Outlook desktop app on this PC through Outlook's own automation interface (COM). Mail access is read-only. Keeps an Excel tracker of supplier orders up to date from your email (from a start date you choose); the workbook can live in OneDrive so colleagues can view it. The workbook has three sheets: Orders, Arrived Orders (from photos of delivery notes) and Supplier Contacts (collected from emails). One-click buttons in the + menu: Update orders now, Record arrived delivery (photo), Open orders report, Collect supplier contacts, Choose Excel file, Check Outlook connection. Requires Classic Outlook (not 'New Outlook') to be running.",
+  "author": {
+    "name": "sp0ck0x",
+    "url": "https://github.com/Sp0ck0x"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Sp0ck0x/claude-classic-outlook"
+  },
+  "keywords": [
+    "outlook",
+    "email",
+    "orders",
+    "excel",
+    "windows"
+  ],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/outlook-mcp/outlook-mcp.exe",
+    "mcp_config": {
+      "command": "${__dirname}/server/outlook-mcp/outlook-mcp.exe",
+      "args": [],
+      "env": {
+        "OUTLOOK_MCP_TRACKER": "${user_config.tracker_path}",
+        "OUTLOOK_MCP_START_DATE": "${user_config.start_date}",
+        "OUTLOOK_MCP_AUTO_UPDATE": "${user_config.auto_update}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "outlook_status",
+      "description": "Check the connection to Classic Outlook"
+    },
+    {
+      "name": "list_folders",
+      "description": "List all mail folders in all accounts"
+    },
+    {
+      "name": "list_messages",
+      "description": "Browse or search mail, newest first"
+    },
+    {
+      "name": "get_messages",
+      "description": "Read full emails"
+    },
+    {
+      "name": "get_attachment_text",
+      "description": "Extract text from PDF/XLSX/DOCX/CSV attachments"
+    },
+    {
+      "name": "save_attachments",
+      "description": "Save attachments to a folder"
+    },
+    {
+      "name": "orders_tracker_info",
+      "description": "Summary of the Excel order tracker"
+    },
+    {
+      "name": "scan_order_candidates",
+      "description": "Find unprocessed order emails"
+    },
+    {
+      "name": "record_orders",
+      "description": "Create or update orders in the Excel tracker"
+    },
+    {
+      "name": "set_tracker_file",
+      "description": "Choose the Excel workbook (e.g. in OneDrive) for order tracking"
+    },
+    {
+      "name": "list_orders",
+      "description": "Read and filter orders from the Excel tracker"
+    },
+    {
+      "name": "record_deliveries",
+      "description": "Record arrived goods from delivery-note photos"
+    },
+    {
+      "name": "record_contacts",
+      "description": "Add supplier contacts"
+    },
+    {
+      "name": "list_deliveries",
+      "description": "Read arrived orders"
+    },
+    {
+      "name": "list_contacts",
+      "description": "Read supplier contacts"
+    },
+    {
+      "name": "set_start_date",
+      "description": "Set the date from which emails are imported"
+    }
+  ],
+  "user_config": {
+    "tracker_path": {
+      "type": "string",
+      "title": "Order tracker workbook",
+      "description": "Initial Excel (.xlsx) file for order tracking. Created if it doesn't exist. Later you can switch files from a chat with the 'Choose Excel file' button, which takes precedence over this setting.",
+      "default": "${DOCUMENTS}/Claude Orders Tracker.xlsx",
+      "required": true
+    },
+    "start_date": {
+      "type": "string",
+      "title": "Import emails from (date)",
+      "description": "Only emails from this date onwards are read for orders and contacts, e.g. 2026-01-01. Leave empty to be asked on the first run. Can be changed later with the 'Set import start date' button.",
+      "default": "",
+      "required": false
+    },
+    "auto_update": {
+      "type": "boolean",
+      "title": "Automatic updates",
+      "description": "Download new versions of this extension from GitHub automatically. A new version is used from the next new chat, and Claude tells you what changed.",
+      "default": true,
+      "required": false
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "win32"
+    ]
+  },
+  "license": "MIT",
+  "icon": "icon.png",
+  "prompts_generated": true,
+  "homepage": "https://github.com/Sp0ck0x/claude-classic-outlook"
+}

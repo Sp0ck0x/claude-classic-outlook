@@ -1,0 +1,11 @@
+{
+  "name": "classic-outlook-marketplace",
+  "owner": { "name": "sp0ck0x" },
+  "plugins": [
+    {
+      "name": "classic-outlook",
+      "source": "./",
+      "description": "Read Classic Outlook on Windows and track orders in Excel."
+    }
+  ]
+}

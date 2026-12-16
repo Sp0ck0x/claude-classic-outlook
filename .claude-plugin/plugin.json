@@ -1,0 +1,29 @@
+{
+  "name": "classic-outlook",
+  "version": "0.5.0",
+  "description": "Read Classic Outlook on Windows (all accounts and folders, incoming and sent) and track orders in an Excel workbook.",
+  "author": {
+    "name": "sp0ck0x"
+  },
+  "repository": "https://github.com/Sp0ck0x/claude-classic-outlook",
+  "keywords": [
+    "outlook",
+    "email",
+    "orders",
+    "excel",
+    "windows"
+  ],
+  "mcpServers": {
+    "outlook": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--quiet",
+        "--directory",
+        "${CLAUDE_PLUGIN_ROOT}/server",
+        "outlook-mcp"
+      ]
+    }
+  },
+  "license": "MIT"
+}

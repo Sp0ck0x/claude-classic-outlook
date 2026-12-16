@@ -240,12 +240,12 @@ Example requests:
 
 ### The Excel workbook
 
-**A ready-made, empty workbook:**
-[`templates/Order-tracker-template.xlsx`](templates/Order-tracker-template.xlsx). It has
-dropdowns for Status and Condition, highlights overdue orders in red, and includes an
-**Instructions** sheet. Put it in your OneDrive folder, then press
-**Choose Excel file** and pick it. To make another one, run
-`python scripts/make_template.py "<path>.xlsx"`. If you don't choose a file, Claude
+**A ready-made, empty workbook** with an instructions sheet in
+[English](templates/Order-tracker-template.xlsx) or
+[Latvian](templates/Order-tracker-template-LV.xlsx). It has dropdowns for Status and
+Condition and highlights overdue orders in red. Put it in your OneDrive folder, then
+press **Choose Excel file** and pick it. To make another one, run
+`python scripts/make_template.py [--lang lv] "<path>.xlsx"`. If you don't choose a file, Claude
 creates a plain one on the first update. Keep the column headers as they are, because
 the plugin finds columns by their header text.
 
@@ -356,6 +356,27 @@ To remove the shortcut and the timer, run the same command with `-Remove`.
 - Every run is logged in `%LOCALAPPDATA%\claude-outlook\logs`.
 - Each run uses your Claude plan's usage, the same as a chat.
 
+## Languages
+
+| | English | Latvian |
+|---|:---:|:---:|
+| Finding order emails (keywords) | ✓ | ✓ |
+| Trimming quoted replies from emails | ✓ | ✓ |
+| Instructions sheet in the Excel template | ✓ | ✓ |
+| Buttons, documentation, notes in the workbook | ✓ | – |
+| Claude's answers and "what's new" messages | any language | any language |
+
+- **Email languages** are chosen in the extension's settings (*Email languages*,
+  default `en,lv`) or with `"languages"` in `config.json`.
+- **The column headers are always in English,** because the plugin finds columns by
+  their header text.
+- **Claude answers in the language you write in.** That includes the "what's new"
+  message after an update.
+- **Adding a language:** add an entry to
+  [`server/src/outlook_mcp/languages.py`](server/src/outlook_mcp/languages.py) with
+  keywords and reply headers. Optionally add a translated instructions sheet to
+  `scripts/make_template.py`. Pull requests are welcome.
+
 ## Settings (optional)
 
 To change which emails are considered, create the file
@@ -365,14 +386,18 @@ To change which emails are considered, create the file
 {
   "tracker_path": "C:\\Users\\me\\OneDrive\\Orders\\Orders 2026.xlsx",
   "start_date": "2026-01-01",
+  "languages": ["en", "lv"],
   "keywords": ["order", "pasūt", "rēķin", "piegād", "A26-", "A25-"],
   "exclude_folders": ["Newsletters", "Personal"]
 }
 ```
 
-- **`keywords`:** words that mark an email as possibly about an order. They are
-  matched anywhere in the subject or body, ignoring case, so `pasūt` matches
-  *pasūtījums, pasūtījuma, pasūtīt*.
+- **`languages`:** the language packs used for keywords and quoted replies; see
+  [Languages](#languages).
+- **`keywords`:** words that mark an email as possibly about an order. An explicit
+  list replaces the language packs' keywords. They are matched anywhere in the
+  subject or body, ignoring case, so `pasūt` matches *pasūtījums, pasūtījuma,
+  pasūtīt*.
   - By default Claude scans **all mail**, because order emails often don't contain
     the word "order".
   - Keywords are used when you ask for a keyword search, or for very large

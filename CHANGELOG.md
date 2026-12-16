@@ -5,9 +5,10 @@ Claude shows it to users as a "what's new" message, in their own language. Write
 
 ## 0.5.2
 
-- **Everything is now in English:** the Excel template (with an "Instructions" sheet), notes written into the
-  workbook, and the documentation. Claude still talks to you in your language, and emails in other languages
-  (e.g. Latvian) are still recognised.
+- **Languages: English and Latvian.** The documentation, buttons and notes in the workbook are now in English.
+  Order emails are recognised in English and Latvian; choose them with the new **"Email languages"** setting
+  (default: both). The Excel template comes with an instructions sheet in English or Latvian. Claude still
+  answers in your language.
 - Orders created from a delivery note with no known order now say **"TO FILL IN"** and are numbered
   **"DN <delivery note no.>"**. Rows marked by earlier versions stay highlighted until you fill them in.
 

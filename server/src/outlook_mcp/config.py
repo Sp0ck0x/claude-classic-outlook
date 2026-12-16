@@ -8,7 +8,7 @@ Config file location (first that exists):
 Example config.json:
   {
     "tracker_path": "C:\\\\Users\\\\me\\\\Documents\\\\Orders.xlsx",
-    "keywords": ["order", "pasūt", "invoice"],
+    "languages": ["en", "lv"],
     "exclude_folders": ["Newsletters"]
   }
 """
@@ -22,22 +22,10 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-# Words that suggest an email is about an order. Matched case-insensitively as
-# substrings of the subject and body, so stems catch inflected forms
-# (Latvian "pasūt" matches pasūtījums, pasūtījuma, pasūtīt ...).
-DEFAULT_KEYWORDS = [
-    "order",
-    "purchase",
-    "P.O.",
-    "invoice",
-    "quotation",
-    "delivery",
-    "shipment",
-    "pasūt",  # LV: order
-    "rēķin",  # LV: invoice
-    "piegād",  # LV: delivery
-    "piedāvāj",  # LV: offer / quotation
-]
+from .languages import DEFAULT_LANGUAGES, keywords_for, parse_languages
+
+# Words that suggest an email is about an order, from the selected language packs (see languages.py).
+DEFAULT_KEYWORDS = keywords_for(DEFAULT_LANGUAGES)
 
 # Folder names skipped by default (in addition to the locale-independent default
 # folders Deleted Items, Junk, Drafts and Outbox, which are detected by type).
@@ -77,6 +65,8 @@ def _default_tracker_path() -> Path:
 class Settings:
     tracker_path: Path = field(default_factory=_default_tracker_path)
     keywords: list[str] = field(default_factory=lambda: list(DEFAULT_KEYWORDS))
+    languages: list[str] = field(default_factory=lambda: list(DEFAULT_LANGUAGES))
+    unknown_languages: list[str] = field(default_factory=list)
     exclude_folders: list[str] = field(default_factory=lambda: list(DEFAULT_EXCLUDE_FOLDERS))
     max_body_chars: int = 6000
     backend: str = "auto"  # "auto" | "com" | "fake"
@@ -97,6 +87,7 @@ def load_settings() -> Settings:
     """
     s = Settings()
     s.start_date = parse_start_date(os.environ.get("OUTLOOK_MCP_START_DATE"))
+    _set_languages(s, os.environ.get("OUTLOOK_MCP_LANGUAGES"))
     if os.environ.get("OUTLOOK_MCP_TRACKER"):
         s.tracker_path = Path(os.path.expandvars(os.path.expanduser(os.environ["OUTLOOK_MCP_TRACKER"])))
     path = config_file_path()
@@ -105,7 +96,9 @@ def load_settings() -> Settings:
         s.config_path = path
         if data.get("tracker_path"):
             s.tracker_path = Path(os.path.expandvars(os.path.expanduser(data["tracker_path"])))
-        if isinstance(data.get("keywords"), list):
+        if data.get("languages"):
+            _set_languages(s, data["languages"])
+        if isinstance(data.get("keywords"), list):  # an explicit list replaces the language packs' keywords
             s.keywords = [str(k) for k in data["keywords"] if str(k).strip()]
         if isinstance(data.get("exclude_folders"), list):
             s.exclude_folders = list(DEFAULT_EXCLUDE_FOLDERS) + [str(f) for f in data["exclude_folders"]]
@@ -117,6 +110,16 @@ def load_settings() -> Settings:
             s.track_sales = bool(data["track_sales"])
     s.backend = os.environ.get("OUTLOOK_MCP_BACKEND", s.backend).lower()
     return s
+
+
+def _set_languages(s: Settings, value) -> None:
+    if not value or not str(value).strip():
+        return
+    known, unknown = parse_languages(value)
+    s.unknown_languages = unknown
+    if known:
+        s.languages = known
+        s.keywords = keywords_for(known)
 
 
 def parse_start_date(value) -> date | None:

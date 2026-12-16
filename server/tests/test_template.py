@@ -32,3 +32,10 @@ def test_template_is_filled_from_row_2_and_keeps_extras(tmp_path):
     assert wb["Orders"].data_validations.dataValidation and len(wb["Orders"].conditional_formatting)
     info = t.info()
     assert info["arrived_order_lines"] == 1 and info["supplier_contacts"] == 1
+
+
+def test_latvian_instructions_sheet(tmp_path):
+    p = _make_template().build(tmp_path / "lv.xlsx", "lv")
+    wb = load_workbook(p)
+    assert wb.sheetnames[-1] == "Instrukcija"
+    assert [c.value for c in wb["Orders"][1]][:2] == ["Order No", "Project No"]  # headers stay English

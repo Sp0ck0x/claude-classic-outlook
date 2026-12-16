@@ -29,7 +29,8 @@
       "env": {
         "OUTLOOK_MCP_TRACKER": "${user_config.tracker_path}",
         "OUTLOOK_MCP_START_DATE": "${user_config.start_date}",
-        "OUTLOOK_MCP_AUTO_UPDATE": "${user_config.auto_update}"
+        "OUTLOOK_MCP_AUTO_UPDATE": "${user_config.auto_update}",
+        "OUTLOOK_MCP_LANGUAGES": "${user_config.email_languages}"
       }
     }
   },
@@ -112,6 +113,13 @@
       "title": "Import emails from (date)",
       "description": "Only emails from this date onwards are read for orders and contacts, e.g. 2026-01-01. Leave empty to be asked on the first run. Can be changed later with the 'Set import start date' button.",
       "default": "",
+      "required": false
+    },
+    "email_languages": {
+      "type": "string",
+      "title": "Email languages",
+      "description": "Languages of your order emails, as codes separated by commas. Supported: en (English), lv (Latvian). Default: en,lv. Claude itself answers in any language.",
+      "default": "en,lv",
       "required": false
     },
     "auto_update": {

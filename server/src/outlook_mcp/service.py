@@ -99,6 +99,12 @@ class MailService:
         st["import_start_date"] = self.settings.start_date.isoformat() if self.settings.start_date else None
         st["tracking"] = "supplier orders only" if not self.settings.track_sales else "supplier and customer orders"
         st["config_file"] = str(self.settings.config_path) if self.settings.config_path else None
+        from .languages import supported
+
+        st["email_languages"] = self.settings.languages
+        st["supported_email_languages"] = supported()
+        if self.settings.unknown_languages:
+            st["unknown_email_languages_ignored"] = self.settings.unknown_languages
         st["default_keywords"] = self.settings.keywords
         return st
 

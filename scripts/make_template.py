@@ -1,6 +1,9 @@
 """Create an empty, ready-to-use order tracker workbook (with an instructions sheet).
 
   python scripts/make_template.py "C:\\Users\\me\\OneDrive - Company\\Orders\\Orders.xlsx"
+  python scripts/make_template.py --lang lv "...\\Orders.xlsx"     # instructions sheet in Latvian
+
+Languages of the instructions sheet: en (default), lv.
 
 The column headers must stay exactly as they are: the plugin finds columns by header text.
 """
@@ -27,7 +30,7 @@ STATUSES = ["New", "Confirmed", "In production", "Shipped", "Partially delivered
 CONDITIONS = ["OK", "Damaged", "Missing", "Partial", "Wrong item"]
 ROWS = 2000  # dropdowns and highlighting apply to this many rows
 
-INSTRUCTIONS = [
+INSTRUCTIONS_EN = [
     ("Order tracker (Claude + Classic Outlook)", None),
     ("", None),
     ("Claude fills in this workbook with the 'Classic Outlook' plugin. You can also edit and add to it by hand.", None),
@@ -72,7 +75,58 @@ INSTRUCTIONS = [
 ]
 
 
-def build(path: Path) -> Path:
+INSTRUCTIONS_LV = [
+    ("Pasūtījumu uzskaite (Claude + Classic Outlook)", None),
+    ("", None),
+    ("Šo failu aizpilda Claude ar spraudni 'Classic Outlook'. Jūs varat arī labot un papildināt ar roku.", None),
+    ("SVARĪGI: nemainiet kolonnu virsrakstus (1. rindu) - spraudnis atrod kolonnas pēc tiem.", "warn"),
+    ("Kamēr Claude atjauno datus, aizveriet šo failu Excel datorā, kur darbojas Outlook.", "warn"),
+    ("", None),
+    ("LAPAS", "h"),
+    ("Orders", "Piegādātājiem veiktie pasūtījumi - viena rinda katram pasūtījumam (no e-pastiem)."),
+    ("Arrived Orders", "Saņemtās preces - viena rinda katrai pavadzīmes pozīcijai (no pavadzīmes foto)."),
+    ("Supplier Contacts", "Piegādātāju kontaktpersonas - no e-pastu parakstiem; jauni kontakti tiek pievienoti automātiski."),
+    ("Processed Emails", "Tehniskā lapa: e-pasti, ko Claude jau izskatījis. Izdzēsiet rindu, lai e-pastu nolasītu vēlreiz."),
+    ("", None),
+    ("ORDERS - kolonnas", "h"),
+    ("Order No", "Pasūtījuma numurs, kā rakstīts e-pastā. Ja numura nav: projekta nr. + kas, piem. 'A26-01 Stikli'."),
+    ("Project No", "Iekšējais projekta numurs, piem. A26-01."),
+    ("Supplier / Contact", "Piegādātājs un kontaktpersona."),
+    ("Order Date", "Pasūtījuma datums."),
+    ("Items / Description, Quantity", "Kas pasūtīts un cik."),
+    ("Amount, Currency", "Summa un valūta."),
+    ("Delivery Date", "Plānotais / apstiprinātais piegādes datums. Nokavētie (datums pagājis, nav piegādāts) ir sarkani."),
+    ("Dzeltena rinda", "Pienākusi pavadzīme, bet pasūtījums nav atrasts. Ierakstiet, kas pasūtīja un kam (Project No: "
+                       "projekts vai, piem., Cehs), tad izdzēsiet 'TO FILL IN' no Notes."),
+    ("Arrived Date", "Faktiskais saņemšanas datums (no pavadzīmes)."),
+    ("Status", ", ".join(STATUSES) + "."),
+    ("Status History", "Visas statusa izmaiņas ar datumiem (aizpilda Claude)."),
+    ("Notes", "Piezīmes: izsekošanas nr., problēmas, bojājumi."),
+    ("Source Emails, Email Count", "E-pasti, no kuriem informācija ņemta (aizpilda Claude)."),
+    ("", None),
+    ("ARRIVED ORDERS - kolonnas", "h"),
+    ("Arrival Date, Delivery Note No", "Saņemšanas datums un pavadzīmes numurs."),
+    ("Supplier, Order No, Project No", "Kam pieder piegāde."),
+    ("Item Code, Item / Description", "Artikuls un nosaukums no pavadzīmes."),
+    ("Quantity, Unit", "Saņemtais daudzums un mērvienība."),
+    ("Condition", "OK, Damaged (bojāts), Missing (trūkst), Partial (daļēji), Wrong item (nepareiza prece). "
+                  "Rindas, kas nav OK, ir sarkanas."),
+    ("", None),
+    ("KĀ LIETOT (Claude Desktop: + -> Classic Outlook)", "h"),
+    ("Update orders now", "Nolasa jaunos e-pastus un atjauno pasūtījumus un kontaktus."),
+    ("Record arrived delivery (photo)", "Pievienojiet pavadzīmes foto un nosūtiet - preces tiek ierakstītas lapā Arrived Orders."),
+    ("Open orders report", "Nokavētie un atvērtie pasūtījumi, nesen saņemtās piegādes."),
+    ("Set import start date", "No kura datuma lasīt e-pastus."),
+    ("Choose Excel file", "Izvēlēties šo failu kā uzskaites failu."),
+]
+
+# Language of the instructions sheet. The column headers stay in English in every language: the plugin needs them.
+INSTRUCTIONS = {"en": ("Instructions", INSTRUCTIONS_EN), "lv": ("Instrukcija", INSTRUCTIONS_LV)}
+
+
+def build(path: Path, lang: str = "en") -> Path:
+    if lang not in INSTRUCTIONS:
+        sys.exit(f"Unknown language {lang!r}; available: {', '.join(INSTRUCTIONS)}")
     if path.exists():
         sys.exit(f"{path} already exists - choose another name, so nothing is overwritten.")
     t = OrderTracker(path)
@@ -116,10 +170,11 @@ def build(path: Path) -> Path:
             for r in range(2, ROWS + 1):
                 ws[f"{letter}{r}"].number_format = "yyyy-mm-dd"
 
-    ins = wb.create_sheet("Instructions")
+    sheet_name, lines = INSTRUCTIONS[lang]
+    ins = wb.create_sheet(sheet_name)
     ins.column_dimensions["A"].width = 36
     ins.column_dimensions["B"].width = 110
-    for i, (a, b) in enumerate(INSTRUCTIONS, 1):
+    for i, (a, b) in enumerate(lines, 1):
         ins.cell(i, 1, a)
         if b == "h":
             ins.cell(i, 1).font = Font(bold=True, color="1F4E78", size=12)
@@ -135,9 +190,13 @@ def build(path: Path) -> Path:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    lang = "en"
+    if len(args) == 3 and args[0] == "--lang":
+        lang, args = args[1], args[2:]
+    if len(args) != 1:
         sys.exit(__doc__)
-    out = build(Path(sys.argv[1]))
+    out = build(Path(args[0]), lang)
     # sanity check: the plugin can write into it and keeps the extras
     print(f"Created {out}")
     print(load_workbook(out).sheetnames)

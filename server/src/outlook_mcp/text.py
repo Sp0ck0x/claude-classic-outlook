@@ -8,11 +8,21 @@ import re
 import zipfile
 from pathlib import Path
 
-# Lines that start a quoted earlier message in a reply/forward.
-_ORIGINAL_MSG = re.compile(r"^\s*-{2,}\s*(Original Message|Forwarded message|Sākotnējais ziņojums|Pārsūtīts ziņojums)", re.I)
+from .languages import EXTRA_FROM_LABELS, EXTRA_HEADER_LABELS, LANGUAGES
+
+
+# Lines that start a quoted earlier message in a reply/forward, in every language pack (see languages.py).
+def _alt(words) -> str:
+    return "|".join(re.escape(w) for w in words)
+
+
+_PACKS = list(LANGUAGES.values())
+_ORIGINAL_MSG = re.compile(rf"^\s*-{{2,}}\s*({_alt(m for p in _PACKS for m in p.reply_markers)})", re.I)
 _ON_WROTE = re.compile(r"^\s*On .{5,200} wrote:\s*$", re.I)
-_HEADER_FROM = re.compile(r"^\s*\*?(From|No|Von|De|Od)\s*:\*?\s+\S", re.I)
-_HEADER_NEXT = re.compile(r"^\s*\*?(Sent|Date|Nosūtīts|Datums|Gesendet|Envoyé|Wysłane|To|Kam)\s*:", re.I)
+_HEADER_FROM = re.compile(
+    rf"^\s*\*?({_alt([w for p in _PACKS for w in p.from_labels] + EXTRA_FROM_LABELS)})\s*:\*?\s+\S", re.I)
+_HEADER_NEXT = re.compile(
+    rf"^\s*\*?({_alt([w for p in _PACKS for w in p.header_labels] + EXTRA_HEADER_LABELS)})\s*:", re.I)
 
 
 def clean_body(body: str, strip_quoted: bool = True) -> tuple[str, bool]:

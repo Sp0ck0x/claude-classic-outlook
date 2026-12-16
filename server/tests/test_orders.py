@@ -211,22 +211,33 @@ def test_delivery_without_known_order_creates_row_to_fill_in(tmp_path):
 
     t = OrderTracker(tmp_path / "t.xlsx")
     res = t.record_deliveries([
-        {"delivery_note_no": "PZ-77", "supplier": "Skrūves SIA", "delivery_date": "2026-12-10",
-         "lines": [{"item": "Skrūves 4x40", "quantity": 500, "unit": "gab"}]},
-        {"delivery_note_no": "N5", "supplier": "Stikli SIA", "order_no": "X-9",
-         "lines": [{"item": "Stikls", "quantity": 2}]},
+        {"delivery_note_no": "DN-77", "supplier": "Screws Ltd", "delivery_date": "2026-12-10",
+         "lines": [{"item": "Screws 4x40", "quantity": 500, "unit": "pcs"}]},
+        {"delivery_note_no": "N5", "supplier": "Glass Ltd", "order_no": "X-9",
+         "lines": [{"item": "Glass", "quantity": 2}]},
     ])
-    assert sorted(res["orders_created_from_delivery"]) == ["PZ PZ-77", "X-9"] and res["note"]
+    assert sorted(res["orders_created_from_delivery"]) == ["DN DN-77", "X-9"] and res["note"]
     orders = {o["Order No"]: o for o in t.list_orders()["orders"]}
-    o = orders["PZ PZ-77"]
-    assert FILL_IN_MARKER in o["Notes"] and o["Supplier"] == "Skrūves SIA" and o["Status"] == "Delivered"
-    assert o["Items / Description"] == "Skrūves 4x40 500 gab" and o["Arrived Date"] == "2026-12-10"
-    assert {d["Order No"] for d in t._rows("Arrived Orders")} == {"PZ PZ-77", "X-9"}
+    o = orders["DN DN-77"]
+    assert FILL_IN_MARKER in o["Notes"] and o["Supplier"] == "Screws Ltd" and o["Status"] == "Delivered"
+    assert o["Items / Description"] == "Screws 4x40 500 pcs" and o["Arrived Date"] == "2026-12-10"
+    assert {d["Order No"] for d in t._rows("Arrived Orders")} == {"DN DN-77", "X-9"}
     ws = load_workbook(t.path)["Orders"]
     assert sum(FILL_IN_MARKER in str(r.formula) for cf in ws.conditional_formatting for r in cf.rules) == 1
 
     # a second delivery for an order already on file does not ask for filling in again, and the rule isn't duplicated
-    res = t.record_deliveries([{"delivery_note_no": "N6", "order_no": "X-9", "lines": [{"item": "Rāmis", "quantity": 1}]}])
+    res = t.record_deliveries([{"delivery_note_no": "N6", "order_no": "X-9", "lines": [{"item": "Frame", "quantity": 1}]}])
     assert res["orders_created_from_delivery"] == [] and res["note"] is None
     ws = load_workbook(t.path)["Orders"]
     assert sum(FILL_IN_MARKER in str(r.formula) for cf in ws.conditional_formatting for r in cf.rules) == 1
+
+
+def test_rows_marked_by_earlier_versions_stay_highlighted(tmp_path):
+    from openpyxl import load_workbook
+
+    from outlook_mcp.orders import OLD_FILL_IN_MARKERS, OrderTracker
+
+    t = OrderTracker(tmp_path / "t.xlsx")
+    t.record_deliveries([{"delivery_note_no": "N1", "lines": [{"item": "x", "quantity": 1}]}])
+    formulas = [str(r.formula) for cf in load_workbook(t.path)["Orders"].conditional_formatting for r in cf.rules]
+    assert any(all(m in f for m in OLD_FILL_IN_MARKERS) for f in formulas)

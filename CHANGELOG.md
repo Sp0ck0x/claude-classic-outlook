@@ -1,45 +1,49 @@
-# Izmaiņu žurnāls
+# Changelog
 
-Katrai versijai šeit ir sadaļa `## <versija>`. Tās teksts kļūst par GitHub
-versijas aprakstu, un pēc atjaunināšanas Claude to parāda lietotājiem kā
-paziņojumu „Kas jauns”. Rakstiet īsi un vienkārši, lietotājiem saprotamā valodā.
+Each version has a `## <version>` section. Its text becomes the GitHub release notes, and after an update
+Claude shows it to users as a "what's new" message, in their own language. Write it for users: short and plain.
+
+## 0.5.2
+
+- **Everything is now in English:** the Excel template (with an "Instructions" sheet), notes written into the
+  workbook, and the documentation. Claude still talks to you in your language, and emails in other languages
+  (e.g. Latvian) are still recognised.
+- Orders created from a delivery note with no known order now say **"TO FILL IN"** and are numbered
+  **"DN <delivery note no.>"**. Rows marked by earlier versions stay highlighted until you fill them in.
 
 ## 0.5.1
 
-- **Drošāka atjaunināšana.** Jaunas versijas tiek izlaistas tikai tad, kad uzturētājs tās
-  apzināti publicē. Parastas izmaiņas kodā datoros nenonāk.
-- Ja izlaistā versija izrādās kļūdaina un tiek atsaukta, datori pie nākamās
-  pārbaudes paši atgriežas pie iepriekšējās versijas.
+- **Safer updates.** A new version is released only when a maintainer deliberately publishes it. Ordinary changes
+  to the code never reach your PC.
+- If a released version turns out to be faulty and is withdrawn, PCs go back to the previous version by themselves
+  at the next check.
 
 ## 0.5.0
 
-- **Automātiska atjaunināšana.** Spraudnis pats pārbauda, vai GitHub ir jauna versija,
-  lejupielādē to un, sākot ar nākamo jauno čatu, izmanto to. Vairs nav jāinstalē ar roku.
-  Ja atjaunināšana neizdodas, turpina strādāt iepriekšējā versija. To var izslēgt
-  spraudņa iestatījumos („Automatic updates”).
-- **Paziņojums „Kas jauns”.** Pēc katras atjaunināšanas Claude pirmajā atbildē pastāsta,
-  kas mainīts vai pievienots.
-- **Spraudņa versija** tagad redzama pogā „Check Outlook connection”.
-- Repozitorijs ir publisks, licence ir MIT. Jūsu dati (Excel fails, e-pasti, iestatījumi)
-  joprojām glabājas tikai jūsu datorā un OneDrive.
+- **Automatic updates.** The plugin checks GitHub for a new version, downloads it and uses it from the next new chat.
+  No more installing by hand. If an update fails, the previous version keeps working. It can be turned off in the
+  plugin's settings ("Automatic updates").
+- **"What's new" message.** After each update, Claude tells you in its first reply what changed or was added.
+- **The plugin version** is now shown by "Check Outlook connection".
+- The repository is public under the MIT license. Your data (Excel file, emails, settings) still stays only on your
+  PC and in your OneDrive.
 
 ## 0.4.3
 
-- OneDrive koplietotās mapes un SharePoint bibliotēkas (piemēram, citu kolēģu
-  koplietotās mapes) tagad tiek atpazītas kā OneDrive, nevis „this PC only”.
+- OneDrive shared folders and SharePoint libraries (for example folders colleagues share with you) are now
+  recognised as OneDrive instead of "this PC only".
 
 ## 0.4.2
 
-- Ja pienāk pavadzīme, bet pasūtījums nav atrasts, lapā Orders tiek izveidota
-  **dzeltena** rinda ar piezīmi „Jāaizpilda”, lai to varētu aizpildīt ar roku.
+- When a delivery note arrives but no order is found, a **yellow** row is created on the Orders sheet for someone
+  to fill in by hand.
 
 ## 0.4.1
 
-- Gatava Excel veidne ar izvēlnēm, krāsām un lapu „Instrukcija”.
-- Jauni ieraksti vienmēr tiek rakstīti pirmajā tukšajā rindā, arī ja lapa ir iepriekš
-  noformēta.
+- A ready-made Excel template with dropdowns, colours and an instructions sheet.
+- New entries always go into the first empty row, even if the sheet is pre-formatted.
 
 ## 0.4.0
 
-- Importa sākuma datums: e-pasti tiek lasīti tikai sākot no izvēlētā datuma.
-- Tiek uzskaitīti tikai piegādātāju pasūtījumi.
+- Import start date: emails are read only from a date you choose.
+- Only supplier orders are tracked.

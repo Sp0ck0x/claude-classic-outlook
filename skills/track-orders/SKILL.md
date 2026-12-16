@@ -81,13 +81,14 @@ don't block updates. In an unattended run, stop and report it.
   one. If an email clearly concerns an order that has no number, use
   `NO-NUMBER <counterparty> <YYYY-MM-DD>` and say so in `notes`. An email that
   mentions several orders gets one entry per order.
-- **`project_no`:** the user's company uses internal project numbers like `A26-01`
-  (`A` + 2-digit year + `-` + sequence). A project can contain several supplier
-  orders: glass (*stikli*), hardware (*furnitūra*), profiles and so on.
+- **`project_no`:** many companies use internal project or job numbers, e.g. `A26-01`
+  (letter + 2-digit year + `-` + sequence). Learn the user's format from their mail,
+  or ask once. A project can contain several supplier orders: glass, hardware,
+  profiles and so on.
   - Fill `project_no` whenever the subject, body or attachment mentions one.
   - Replies in a thread usually keep the project number in the subject.
   - If an email is about a project but its order has no separate number, use
-    `order_no` = `<project_no> <what>`, for example `A26-01 Stikli`, and keep that
+    `order_no` = `<project_no> <what>`, for example `A26-01 Glass`, and keep that
     same name for later emails about it.
 - **`counterparty`** is the supplier's company name. Don't set `order_type`.
 - **`status`:** use one of New, Confirmed, In production, Shipped, Delivered,
@@ -122,7 +123,7 @@ The **Supplier Contacts** sheet is a list of everyone the company buys from.
 ## 5. Arrived orders (delivery-note photos)
 
 The **Arrived Orders** sheet records goods that physically arrived, from photos of
-the delivery note / manifest (*pavadzīme*) that the user adds to the chat.
+the delivery note / manifest / packing slip that the user adds to the chat.
 
 - Read every item line. Several photos can be pages of the same note.
 - Handwritten corrections count: use the corrected quantity, and set `condition` to
@@ -139,9 +140,9 @@ the delivery note / manifest (*pavadzīme*) that the user adds to the chat.
   true) and record it from the emails with `record_orders`, then record the delivery.
 - If no order is found, record the delivery anyway, with the order number from the
   note if it has one (otherwise leave `order_no` empty). The tool creates an order row
-  for it (`orders_created_from_delivery`; "PZ <note no>" when there is no order number),
-  highlighted yellow with a "Jāaizpilda" note, so a colleague can fill in by hand who
-  ordered it and what it was for (Project No: a project such as A26-01, or "Cehs" for
+  for it (`orders_created_from_delivery`; "DN <note no>" when there is no order number),
+  highlighted yellow with a "TO FILL IN" note, so a colleague can fill in by hand who
+  ordered it and what it was for (Project No: a project such as A26-01, or e.g. "Workshop" for
   workshop work). Tell the user which rows need filling in. If the user tells you
   these details in the chat, fill them in with `record_orders` and remove the note.
 - Shipping notices in emails are **not** arrivals: they set the order status to

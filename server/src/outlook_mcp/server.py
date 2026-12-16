@@ -144,9 +144,9 @@ TrackerPath = Annotated[
 class OrderInput(BaseModel):
     order_no: str = Field(
         description="Order / PO number exactly as written in the email. Rows are matched on it. If an order has no "
-                    "number of its own, use '<project_no> <what>', e.g. 'A26-01 Stikli'.")
+                    "number of its own, use '<project_no> <what>', e.g. 'A26-01 Glass'.")
     project_no: str | None = Field(
-        None, description="Internal project number the order belongs to, e.g. 'A26-01' (A + 2-digit year + number).")
+        None, description="Internal project number the order belongs to, e.g. 'A26-01' (e.g. letter + 2-digit year + number).")
     order_type: Literal["Purchase", "Sales"] | None = Field(
         None, description="Only supplier (Purchase) orders are tracked. Customer (Sales) orders are skipped - "
                           "better not to send them at all.")
@@ -195,7 +195,7 @@ class DeliveryLine(BaseModel):
 
 class DeliveryInput(BaseModel):
     delivery_date: str | None = Field(None, description="YYYY-MM-DD the goods arrived (default: today).")
-    delivery_note_no: str | None = Field(None, description="Delivery note / manifest / waybill number (pavadzīme).")
+    delivery_note_no: str | None = Field(None, description="Delivery note / manifest / waybill number.")
     supplier: str | None = Field(None, description="Supplier company name.")
     order_no: str | None = Field(None, description="Order / PO number the delivery is for, as on the note.")
     project_no: str | None = Field(None, description="Internal project number, e.g. 'A26-01'.")
@@ -297,8 +297,8 @@ async def record_deliveries(deliveries: list[DeliveryInput], tracker_path: Track
     """Record arrived goods from delivery notes (e.g. read from a photo): one row per item line in the Arrived
     Orders sheet, and the matching orders are set to Delivered / Partially delivered with the arrival date.
     Recording the same delivery note twice does not duplicate lines. If no order is on file (or the note has no
-    order number), an order row is created for it ("PZ <note no>" without a number), highlighted yellow with a
-    "Jāaizpilda" note for someone to fill in by hand; tell the user which rows those are."""
+    order number), an order row is created for it ("DN <note no>" without a number), highlighted yellow with a
+    "TO FILL IN" note for someone to fill in by hand; tell the user which rows those are."""
     return await com.run("record_deliveries", [d.model_dump() for d in deliveries], tracker_path)
 
 
@@ -361,7 +361,7 @@ def track_orders_prompt(instructions: str = "") -> str:
             description="Attach photo(s) of a delivery note; Claude adds the items to 'Arrived Orders'.")
 def record_delivery_prompt() -> str:
     return (
-        "I'm attaching photo(s) of a delivery note / manifest (pavadzīme) for goods that have ARRIVED. "
+        "I'm attaching photo(s) of a delivery note / manifest for goods that have ARRIVED. "
         "If no image is attached to this message, ask me to attach one and stop.\n"
         "1. Read the photo(s) carefully: supplier, delivery note number, date, order/PO number, project number "
         "(format like A26-01) and EVERY item line (item code, description, quantity, unit). Several photos can be "

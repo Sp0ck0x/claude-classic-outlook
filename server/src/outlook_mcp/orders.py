@@ -114,10 +114,11 @@ CONTACT_FILL_FIELDS = ["company", "name", "position", "phone", "mobile", "addres
 INCOMPLETE_CONDITIONS = {"missing", "partial", "short"}
 
 # Marker in Notes for order rows made from a delivery note with no known order; such rows are highlighted yellow
-# until someone fills them in and deletes the marker.
-FILL_IN_MARKER = "Jāaizpilda"
-FILL_IN_NOTE = (f"{FILL_IN_MARKER}: pasūtījums nav atrasts - ierakstiet, kas pasūtīja un kam (Project No: projekts "
-                "vai Cehs), tad izdzēsiet šo piezīmi.")
+# until someone fills them in and deletes the marker. OLD_FILL_IN_MARKERS keep rows from earlier versions highlighted.
+FILL_IN_MARKER = "TO FILL IN"
+OLD_FILL_IN_MARKERS = ("Jāaizpilda",)
+FILL_IN_NOTE = (f"{FILL_IN_MARKER}: no order found - enter who ordered it and what for (Project No: a project, or "
+                "e.g. Workshop), then delete this note.")
 
 # Old header -> new header. Existing workbooks get the column renamed instead of a duplicate column.
 HEADER_ALIASES = {"Supplier": ["Customer / Supplier"]}
@@ -326,7 +327,8 @@ class OrderTracker:
         ws = wb[ORDERS_SHEET]
         cols = self._ensure_headers(ws, ORDER_FIELDS)
         notes = get_column_letter(cols["notes"])
-        formula = f'ISNUMBER(SEARCH("{FILL_IN_MARKER}",${notes}2))'
+        formula = "OR(" + ",".join(f'ISNUMBER(SEARCH("{m}",${notes}2))'
+                                   for m in (FILL_IN_MARKER, *OLD_FILL_IN_MARKERS)) + ")"
         for cf in ws.conditional_formatting:
             if any(formula in (r.formula or []) for r in cf.rules):
                 return
@@ -650,8 +652,8 @@ class OrderTracker:
             arrived = parse_date(d.get("delivery_date")) or now.date()
             lines = d.get("lines") or [{}]
             # No order number anywhere: file the delivery under a placeholder order to be filled in by hand.
-            placeholder = "PZ " + str(d.get("delivery_note_no") or
-                                      f"{d.get('supplier') or 'nezināms'} {_fmt_day(arrived)}").strip()
+            placeholder = "DN " + str(d.get("delivery_note_no") or
+                                      f"{d.get('supplier') or 'unknown'} {_fmt_day(arrived)}").strip()
             for ln in lines:
                 order_no = ln.get("order_no") or d.get("order_no") or placeholder
                 project_no = ln.get("project_no") or d.get("project_no")
@@ -702,7 +704,7 @@ class OrderTracker:
         return {"lines_added": added, "duplicate_lines_skipped": skipped, "orders_marked_arrived": updated,
                 "orders_created_from_delivery": created,
                 "note": (f"No order was on file for {', '.join(created)}: an order row was created for each, "
-                         "highlighted yellow, for someone to fill in (who ordered it, project or Cehs).")
+                         "highlighted yellow, for someone to fill in (who ordered it, and the project or other purpose).")
                 if created else None,
                 "tracker": str(self.path)}
 

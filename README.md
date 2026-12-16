@@ -241,9 +241,9 @@ Example requests:
 ### The Excel workbook
 
 **A ready-made, empty workbook:**
-[`templates/Pasutijumu-uzskaite.xlsx`](templates/Pasutijumu-uzskaite.xlsx). It has
+[`templates/Order-tracker-template.xlsx`](templates/Order-tracker-template.xlsx). It has
 dropdowns for Status and Condition, highlights overdue orders in red, and includes an
-**Instrukcija** sheet in Latvian. Put it in your OneDrive folder, then press
+**Instructions** sheet. Put it in your OneDrive folder, then press
 **Choose Excel file** and pick it. To make another one, run
 `python scripts/make_template.py "<path>.xlsx"`. If you don't choose a file, Claude
 creates a plain one on the first update. Keep the column headers as they are, because
@@ -256,7 +256,7 @@ if it's open.
 
 | Column | Contents |
 |---|---|
-| Order No | As written in the email. Orders without their own number are named after the project, e.g. `A26-01 Stikli`. |
+| Order No | As written in the email. Orders without their own number are named after the project, e.g. `A26-01 Glass`. |
 | Project No | Internal project number, e.g. `A26-01` |
 | Supplier, Contact | The supplier and your contact person there |
 | Order Date, Delivery Date | Delivery Date is the expected or confirmed date |
@@ -282,10 +282,10 @@ Recording the same note twice doesn't create duplicate rows.
 **A delivery with no order on file.** Claude first looks for the order in Outlook.
 If it isn't there, the delivery is still recorded, and a new row is added to
 **Orders** with the supplier, the items and the arrival date. The row is highlighted
-**yellow** and its Notes say *Jāaizpilda*. Fill in who ordered it and what it was for
-(**Project No**: a project such as A26-01, or *Cehs* for workshop work), then delete
-the *Jāaizpilda* note and the highlight disappears. A note without an order number
-gets the order number *PZ &lt;delivery note number&gt;*.
+**yellow** and its Notes say *TO FILL IN*. Fill in who ordered it and what it was for
+(**Project No**: a project such as A26-01, or e.g. *Workshop*), then delete the
+*TO FILL IN* note and the highlight disappears. A note without an order number gets
+the order number *DN &lt;delivery note number&gt;*.
 
 **Sheet 3: Supplier Contacts.** One row per contact person. Columns: Company,
 Contact Name, Position, Email, Phone, Mobile, Address, Website, Reg./VAT No,

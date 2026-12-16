@@ -1,4 +1,4 @@
-"""Create an empty, ready-to-use order tracker workbook (with a Latvian instructions sheet).
+"""Create an empty, ready-to-use order tracker workbook (with an instructions sheet).
 
   python scripts/make_template.py "C:\\Users\\me\\OneDrive - Company\\Orders\\Orders.xlsx"
 
@@ -28,46 +28,47 @@ CONDITIONS = ["OK", "Damaged", "Missing", "Partial", "Wrong item"]
 ROWS = 2000  # dropdowns and highlighting apply to this many rows
 
 INSTRUCTIONS = [
-    ("Pasūtījumu uzskaite (Claude + Outlook)", None),
+    ("Order tracker (Claude + Classic Outlook)", None),
     ("", None),
-    ("Šo failu aizpilda Claude ar spraudni 'Classic Outlook'. Jūs varat arī labot un papildināt ar roku.", None),
-    ("SVARĪGI: nemainiet kolonnu virsrakstus (1. rindu) – spraudnis atrod kolonnas pēc tiem.", "warn"),
-    ("Kamēr Claude atjauno datus, aizveriet šo failu Excel datorā, kur darbojas Outlook.", "warn"),
+    ("Claude fills in this workbook with the 'Classic Outlook' plugin. You can also edit and add to it by hand.", None),
+    ("IMPORTANT: don't change the column headers (row 1) - the plugin finds the columns by their header text.", "warn"),
+    ("While Claude is updating, close this file in Excel on the PC where Outlook runs.", "warn"),
     ("", None),
-    ("LAPAS", "h"),
-    ("Orders", "Piegādātājiem veiktie pasūtījumi – viena rinda katram pasūtījumam (no e-pastiem)."),
-    ("Arrived Orders", "Saņemtās preces – viena rinda katrai pavadzīmes pozīcijai (no pavadzīmes foto)."),
-    ("Supplier Contacts", "Piegādātāju kontaktpersonas – no e-pastu parakstiem; jauni kontakti tiek pievienoti automātiski."),
-    ("Processed Emails", "Tehniskā lapa: e-pasti, ko Claude jau izskatījis. Izdzēsiet rindu, lai e-pastu nolasītu vēlreiz."),
+    ("SHEETS", "h"),
+    ("Orders", "Orders placed with suppliers - one row per order (from emails)."),
+    ("Arrived Orders", "Goods received - one row per delivery-note line (from a photo of the delivery note)."),
+    ("Supplier Contacts", "Supplier contact people - from email signatures; new contacts are added automatically."),
+    ("Processed Emails", "Technical sheet: emails Claude has already read. Delete a row to have that email read again."),
     ("", None),
-    ("ORDERS – kolonnas", "h"),
-    ("Order No", "Pasūtījuma numurs, kā rakstīts e-pastā. Ja numura nav: projekta nr. + kas, piem. 'A26-01 Stikli'."),
-    ("Project No", "Iekšējais projekta numurs, piem. A26-01."),
-    ("Supplier / Contact", "Piegādātājs un kontaktpersona."),
-    ("Order Date", "Pasūtījuma datums."),
-    ("Items / Description, Quantity", "Kas pasūtīts un cik."),
-    ("Amount, Currency", "Summa un valūta."),
-    ("Delivery Date", "Plānotais / apstiprinātais piegādes datums. Nokavētie (datums pagājis, nav piegādāts) iekrāsoti sarkani."),
-    ("Dzeltena rinda", "Pienākusi pavadzīme, bet pasūtījums nav atrasts. Ierakstiet, kas pasūtīja un kam (Project No: projekts vai Cehs), tad izdzēsiet vārdu 'Jāaizpilda' no Notes."),
-    ("Arrived Date", "Faktiskais saņemšanas datums (no pavadzīmes)."),
-    ("Status", "New, Confirmed, In production, Shipped, Partially delivered, Delivered, Invoiced, Paid, Cancelled, On hold."),
-    ("Status History", "Visas statusa izmaiņas ar datumiem (aizpilda Claude)."),
-    ("Notes", "Piezīmes: izsekošanas nr., problēmas, bojājumi."),
-    ("Source Emails, Email Count", "E-pasti, no kuriem informācija ņemta (aizpilda Claude)."),
+    ("ORDERS - columns", "h"),
+    ("Order No", "Order number as written in the email. If there is none: project no. + what, e.g. 'A26-01 Glass'."),
+    ("Project No", "Internal project number, e.g. A26-01."),
+    ("Supplier / Contact", "Supplier and contact person."),
+    ("Order Date", "Date of the order."),
+    ("Items / Description, Quantity", "What was ordered and how much."),
+    ("Amount, Currency", "Amount and currency."),
+    ("Delivery Date", "Planned / confirmed delivery date. Overdue orders (date passed, not delivered) are red."),
+    ("Yellow row", "A delivery arrived but no order was found. Enter who ordered it and what for (Project No: a project, "
+                   "or e.g. Workshop), then delete 'TO FILL IN' from Notes."),
+    ("Arrived Date", "Actual date of arrival (from the delivery note)."),
+    ("Status", ", ".join(STATUSES) + "."),
+    ("Status History", "Every status change with its date (filled in by Claude)."),
+    ("Notes", "Notes: tracking numbers, problems, damage."),
+    ("Source Emails, Email Count", "The emails the information came from (filled in by Claude)."),
     ("", None),
-    ("ARRIVED ORDERS – kolonnas", "h"),
-    ("Arrival Date, Delivery Note No", "Saņemšanas datums un pavadzīmes numurs."),
-    ("Supplier, Order No, Project No", "Kam pieder piegāde."),
-    ("Item Code, Item / Description", "Artikuls un nosaukums no pavadzīmes."),
-    ("Quantity, Unit", "Saņemtais daudzums un mērvienība."),
-    ("Condition", "OK, Damaged (bojāts), Missing (trūkst), Partial (daļēji), Wrong item (nepareiza prece)."),
+    ("ARRIVED ORDERS - columns", "h"),
+    ("Arrival Date, Delivery Note No", "Date of arrival and delivery note number."),
+    ("Supplier, Order No, Project No", "What the delivery belongs to."),
+    ("Item Code, Item / Description", "Item code and name from the delivery note."),
+    ("Quantity, Unit", "Quantity received and unit."),
+    ("Condition", ", ".join(CONDITIONS) + ". Rows that are not OK are red."),
     ("", None),
-    ("KĀ LIETOT (Claude Desktop: + → Classic Outlook)", "h"),
-    ("Update orders now", "Nolasa jaunos e-pastus un atjauno pasūtījumus un kontaktus."),
-    ("Record arrived delivery (photo)", "Pievienojiet pavadzīmes foto un nosūtiet – preces tiek ierakstītas lapā Arrived Orders."),
-    ("Open orders report", "Nokavētie un atvērtie pasūtījumi, nesen saņemtās piegādes."),
-    ("Set import start date", "No kura datuma lasīt e-pastus."),
-    ("Choose Excel file", "Izvēlēties šo failu kā uzskaites failu."),
+    ("HOW TO USE (Claude Desktop: + -> Classic Outlook)", "h"),
+    ("Update orders now", "Reads new emails and updates orders and contacts."),
+    ("Record arrived delivery (photo)", "Attach a photo of the delivery note and send - the items go to Arrived Orders."),
+    ("Open orders report", "Overdue and open orders, recent deliveries."),
+    ("Set import start date", "The date from which emails are read."),
+    ("Choose Excel file", "Use this file as the tracker."),
 ]
 
 
@@ -115,7 +116,7 @@ def build(path: Path) -> Path:
             for r in range(2, ROWS + 1):
                 ws[f"{letter}{r}"].number_format = "yyyy-mm-dd"
 
-    ins = wb.create_sheet("Instrukcija")
+    ins = wb.create_sheet("Instructions")
     ins.column_dimensions["A"].width = 36
     ins.column_dimensions["B"].width = 110
     for i, (a, b) in enumerate(INSTRUCTIONS, 1):

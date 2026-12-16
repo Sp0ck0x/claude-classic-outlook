@@ -3,8 +3,8 @@
   python scripts/bump_version.py 0.2.0
 
 Then add a '## 0.2.0' section to CHANGELOG.md (what changed, for users: it becomes the release notes and the
-"what's new" message in Claude) and commit. Nothing ships until a maintainer runs Actions -> Release -> "Run
-workflow" on main (or pushes the tag v0.2.0).
+"what's new" message in Claude) and commit. Nothing ships until a maintainer publishes a release with the
+tag v0.2.0 on GitHub (Releases -> Draft a new release).
 """
 
 from __future__ import annotations

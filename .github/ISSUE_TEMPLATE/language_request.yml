@@ -1,0 +1,22 @@
+name: Language request
+description: Ask for order emails in another language to be recognised
+labels: [language]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: Lithuanian (lt)
+    validations:
+      required: true
+  - type: textarea
+    id: words
+    attributes:
+      label: Words used in order emails
+      description: Typical words for order, invoice, delivery and quotation, and the labels Outlook shows in quoted replies (From, Sent, To).
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can open a pull request with the language pack (see CONTRIBUTING.md)

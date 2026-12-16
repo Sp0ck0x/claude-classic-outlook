@@ -1,0 +1,36 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please **don't paste real emails, customer data or your tracker** here. Use made-up examples.
+        For security problems, use [private reporting](https://github.com/Sp0ck0x/claude-classic-outlook/security/advisories/new) instead.
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version
+      description: Shown by "Check Outlook connection".
+      placeholder: 0.5.2
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Where do you use it?
+      options: [Claude Desktop (extension), Claude Code (plugin), Desktop shortcut / scheduled update]
+    validations:
+      required: true
+  - type: input
+    id: outlook
+    attributes:
+      label: Outlook version
+      placeholder: Microsoft 365 Classic Outlook, version 2411
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Error messages help.
+    validations:
+      required: true

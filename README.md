@@ -1,7 +1,23 @@
 # Classic Outlook for Claude
 
+[![CI](https://github.com/Sp0ck0x/claude-classic-outlook/actions/workflows/ci.yml/badge.svg)](https://github.com/Sp0ck0x/claude-classic-outlook/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Sp0ck0x/claude-classic-outlook)](https://github.com/Sp0ck0x/claude-classic-outlook/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 Connects Claude to **Classic Outlook on your Windows PC**. Claude can then read
-your email and **keep an Excel order tracker up to date** for you.
+your email and **keep an Excel order tracker up to date** for you. Everything runs
+locally and mail access is read-only.
+
+![The Orders sheet, filled in by Claude from supplier emails (fictional data)](docs/images/orders.png)
+
+*The Orders sheet, filled in from supplier emails. Overdue orders are red, delivered
+ones green. Yellow rows are deliveries with no known order, waiting for someone to
+fill them in. All data shown is fictional.*
+
+**[Install in Claude Desktop](#installation-claude-desktop-recommended)** ·
+[Languages](#languages) · [Your data](#your-data) ·
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) ·
+[Security](SECURITY.md)
 
 ## What it does
 
@@ -20,6 +36,19 @@ your Classic Outlook, both **incoming and sent** mail, including attachments
 | **Orders** | Every order placed **with suppliers**, with its status | Your emails, from a start date you choose |
 | **Arrived Orders** | Every item that arrived, line by line | A photo of the delivery note that you add in the Claude chat |
 | **Supplier Contacts** | Supplier contact people: company, name, email, phone, address, what they supply | Email signatures and headers. New contacts are added automatically. |
+
+<details>
+<summary>Screenshots of the other sheets (fictional data)</summary>
+
+**Arrived Orders**: read from a photo of the delivery note. Damaged or missing items are red.
+
+![Arrived Orders sheet](docs/images/arrived-orders.png)
+
+**Supplier Contacts**: collected from email signatures.
+
+![Supplier Contacts sheet](docs/images/supplier-contacts.png)
+
+</details>
 
 **Tracks orders from email.** Ask *"Track my orders from email"* and Claude:
 
@@ -522,6 +551,11 @@ published GitHub Release, and a release is made only when a maintainer decides.
    only once the files are attached, within about an hour, from their next new chat.
    If anything fails, the release is turned into a pre-release, which nobody
    installs.
+
+   After the files are attached, the new version is also listed in the official
+   [MCP Registry](https://registry.modelcontextprotocol.io) as
+   `io.github.Sp0ck0x/claude-classic-outlook`. This uses GitHub's own sign-in, so no
+   secrets are needed.
 
 **Protections for user machines:**
 

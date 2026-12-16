@@ -99,3 +99,34 @@ jobs:
           $assets = [int](gh release view $env:TAG --json assets --jq ".assets | length")
           if (-not $env:BUILT -and $assets -gt 0) { Write-Output "Release already had files; left as it is."; exit 0 }
           gh release edit $env:TAG --prerelease --notes "BUILD FAILED - not installed by anyone. See the Actions log. Fix it, then delete this release and its tag, or release a new version."
+
+  # List the new version in the official MCP Registry (registry.modelcontextprotocol.io). Runs only after the files
+  # are attached; a problem here never affects the release itself.
+  mcp-registry:
+    needs: build
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+      id-token: write   # GitHub OIDC login to the registry, no secrets needed
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mcp-publisher
+        run: |
+          curl -sSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          ./mcp-publisher --help > /dev/null
+      - name: Write server.json for this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          sha=$(gh release view "$TAG" --json assets --jq '.assets[] | select(.name | endswith(".mcpb")) | .digest')
+          test -n "$sha" || { echo "No .mcpb digest on $TAG"; exit 1; }
+          python3 scripts/make_server_json.py "$TAG" "$sha" server.json
+          cat server.json
+          ./mcp-publisher validate server.json
+      - name: Publish to the MCP Registry
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish server.json

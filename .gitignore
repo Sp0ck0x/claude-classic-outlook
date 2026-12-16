@@ -11,3 +11,4 @@ dist/
 config.json
 *.msg
 *.eml
+server.json

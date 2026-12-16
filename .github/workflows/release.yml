@@ -1,15 +1,22 @@
 name: Release
 
-# A release is published automatically when a new version reaches `main`:
-#   python scripts/bump_version.py 0.2.0
-#   git commit -am "Release 0.2.0"   (then push / merge to main)
-# The workflow creates the tag v0.2.0 and a GitHub Release with the .mcpb attached.
-# Pushes to main that don't change the version do nothing. Pushing a v* tag yourself
-# also works, and "Run workflow" re-builds the version on the chosen branch.
+# Nothing ships on a push to main. A release (which installed extensions then update to) is published only when a
+# maintainer decides:
+#   - Actions -> Release -> "Run workflow" on main, or
+#   - pushing a tag vX.Y.Z that matches the version in the files.
+# Prepare the version first (any time; merging it to main publishes nothing):
+#   python scripts/bump_version.py 0.6.0   and add a "## 0.6.0" section to CHANGELOG.md
+#
+# Safety for user machines:
+#   - a version that is already released is never rebuilt or overwritten (bump the version instead);
+#   - tests run and the built exe is tested end to end before anything is published;
+#   - the release is created as a draft, assets uploaded, then published in one step, so the updater never sees a
+#     release without its files;
+#   - to stop a bad release, delete it or mark it as a pre-release: installed extensions go back to the
+#     previous version at their next update check.
 
 on:
   push:
-    branches: [main]
     tags: ["v*.*.*"]
   workflow_dispatch:
 
@@ -27,47 +34,41 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
 
-      - name: Decide whether to release
+      - name: Check what is being released
         id: plan
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch" -and $env:GITHUB_REF -ne "refs/heads/main") {
+            throw "Releases are made from main only (this run is on $env:GITHUB_REF)."
+          }
           uv run --no-project python scripts/bump_version.py --check
-          if ($LASTEXITCODE -ne 0) { throw "Version numbers differ between files. Run scripts/bump_version.py." }
+          if ($LASTEXITCODE -ne 0) { throw "Version numbers differ between files, or CHANGELOG.md has no section for this version." }
           $v = (uv run --no-project python -c "import json;print(json.load(open('.claude-plugin/plugin.json'))['version'])").Trim()
           $tag = "v$v"
-          "tag=$tag" >> $env:GITHUB_OUTPUT
           if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne $tag) {
-            throw "Tag $env:GITHUB_REF_NAME does not match version $v. Run scripts/bump_version.py first."
+            throw "Tag $env:GITHUB_REF_NAME does not match version $v in the files."
           }
           $ErrorActionPreference = "Continue"
           gh release view $tag *> $null
           $exists = ($LASTEXITCODE -eq 0)
           $global:LASTEXITCODE = 0
-          if ($exists -and $env:GITHUB_EVENT_NAME -eq "push" -and $env:GITHUB_REF_TYPE -eq "branch") {
-            Write-Output "Release $tag already exists; nothing to do. Bump the version to publish a new release."
-            "skip=true" >> $env:GITHUB_OUTPUT
-          } else {
-            Write-Output "Will build and publish $tag."
-            "skip=false" >> $env:GITHUB_OUTPUT
-          }
+          if ($exists) { throw "$tag is already released. Released versions are never replaced: bump the version." }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          Write-Output "Will build, test and publish $tag."
 
       - uses: actions/setup-node@v4
-        if: steps.plan.outputs.skip != 'true'
         with:
           node-version: 22
 
       - name: Tests
-        if: steps.plan.outputs.skip != 'true'
         run: uv run --directory server --extra dev pytest -q
 
       - name: Build Windows executable and .mcpb bundle
-        if: steps.plan.outputs.skip != 'true'
         run: uv run --directory server --with pyinstaller python ../scripts/build_mcpb.py
 
       - name: Test the built executable end to end
-        if: steps.plan.outputs.skip != 'true'
         shell: pwsh
         run: |
           $exe = "$PWD\build\bundle\server\outlook-mcp\outlook-mcp.exe"
@@ -83,19 +84,15 @@ jobs:
           $global:LASTEXITCODE = 0
 
       - name: Publish GitHub release
-        if: steps.plan.outputs.skip != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.plan.outputs.tag }}
         run: |
           $files = Get-ChildItem dist\*.mcpb, dist\*.zip | ForEach-Object { $_.FullName }
-          # Release notes = this version's section of CHANGELOG.md
           uv run --no-project python scripts/release_notes.py $env:TAG | Out-File -Encoding utf8 notes.md
           if ($LASTEXITCODE -ne 0) { throw "CHANGELOG.md has no section for $env:TAG" }
-          $ErrorActionPreference = "Continue"
-          gh release view $env:TAG *> $null
-          $exists = ($LASTEXITCODE -eq 0)
-          $ErrorActionPreference = "Stop"
-          if ($exists) { gh release upload $env:TAG $files --clobber; gh release edit $env:TAG --notes-file notes.md }
-          else { gh release create $env:TAG $files --target $env:GITHUB_SHA --title "Classic Outlook $env:TAG" --notes-file notes.md }
+          gh release create $env:TAG $files --draft --target $env:GITHUB_SHA --title "Classic Outlook $env:TAG" --notes-file notes.md
+          if ($LASTEXITCODE -ne 0) { throw "Could not create the draft release" }
+          gh release edit $env:TAG --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw "Could not publish the release" }

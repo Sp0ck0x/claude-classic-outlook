@@ -7,8 +7,11 @@ How it works:
 - Whichever build serves, it checks GitHub's latest release in the background (at most once an hour). When the
   release is newer, the Windows build (a zip) is downloaded, checked against GitHub's SHA-256 digest, unpacked
   into a new folder and marked complete. It is used from the next start (the next new chat).
+- Only published releases count (no drafts, no pre-releases, no plain pushes): the maintainer decides what ships.
 - A build that keeps failing at start is skipped, so a bad release can't lock anyone out: the extension's own
   build always remains as a fallback.
+- A release that is withdrawn (deleted, or turned into a pre-release) is never started again after the next check:
+  machines go back to the newest release still published, or to the extension's own build.
 
 Nothing is ever sent to GitHub except the plain download requests. Turn it off with OUTLOOK_MCP_AUTO_UPDATE=false
 (the "Automatic updates" setting of the extension).
@@ -19,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -58,6 +62,8 @@ def app_root() -> Path:
 
 def _usable(d: Path) -> bool:
     if not ((d / ".complete").is_file() and (d / EXE).is_file()):
+        return False
+    if (d / ".revoked").is_file():  # the release was withdrawn
         return False
     if (d / ".ok").is_file():
         return True
@@ -139,9 +145,37 @@ def _get(url: str, timeout: float = 20):
     return urllib.request.urlopen(req, timeout=timeout, context=_ssl_context())
 
 
-def latest_release() -> dict:
-    with _get(f"https://api.github.com/repos/{REPO}/releases/latest") as r:
-        return json.loads(r.read().decode("utf-8"))
+def latest_release() -> dict | None:
+    """The newest published, non-pre-release release; None if there is none (all withdrawn)."""
+    import urllib.error
+
+    try:
+        with _get(f"https://api.github.com/repos/{REPO}/releases/latest") as r:
+            rel = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+    if rel.get("draft") or rel.get("prerelease") or not re.fullmatch(r"v\d+\.\d+\.\d+", str(rel.get("tag_name"))):
+        return None
+    return rel
+
+
+def revoke_newer_than(version: str | None) -> list[str]:
+    """Withdrawn releases: downloaded builds newer than the latest release are never started again."""
+    root = app_root()
+    out = []
+    if not root.is_dir():
+        return out
+    for d in root.iterdir():
+        if d.is_dir() and version_tuple(d.name) != (0,) and (
+                version is None or version_tuple(d.name) > version_tuple(version)):
+            try:
+                (d / ".revoked").write_text(f"latest release is {version}")
+                out.append(d.name)
+            except OSError:
+                pass
+    return out
 
 
 def download_and_install(release: dict, current: str = __version__) -> Path | None:
@@ -209,7 +243,12 @@ def prune(keep: set[str]) -> None:
 
 def check_now(current: str = __version__) -> Path | None:
     save_state(last_update_check=time.time())
-    installed = download_and_install(latest_release(), current)
+    release = latest_release()
+    latest = str(release["tag_name"]).lstrip("v") if release else None
+    revoked = revoke_newer_than(latest)
+    if revoked:
+        log(f"withdrawn on GitHub, will not be used again: {', '.join(revoked)}")
+    installed = download_and_install(release, current) if release else None
     newest = best_installed(current)
     keep = {current} | ({newest.name} if newest else set())
     prune(keep)

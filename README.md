@@ -470,36 +470,42 @@ OUTLOOK_MCP_BACKEND=fake uv run outlook-mcp --check
 
 ### Releasing a new version
 
-A release is published automatically when a **new version number reaches `main`**.
-GitHub Actions then:
+**Nothing ships on a push to `main`.** Installed extensions update only to a
+published GitHub Release, and a release is made only when a maintainer decides.
 
-1. Runs the tests on Windows.
-2. Builds a self-contained `outlook-mcp.exe` and packs it into
-   `classic-outlook-<version>.mcpb`.
-3. Tests the built `.exe` end to end.
-4. Creates the `v<version>` tag and a GitHub Release. The release notes are the
-   version's section of `CHANGELOG.md`. The `.mcpb` and
-   `outlook-mcp-windows-<version>.zip` are attached; installed extensions update
-   themselves from the zip.
+1. **Prepare the version.** This can happen at any time, and merging it to `main`
+   publishes nothing.
 
-Pushes to `main` that don't change the version don't create a release. To
-publish version 0.2.0:
+   ```bash
+   python scripts/bump_version.py 0.6.0
+   ```
 
-```bash
-python scripts/bump_version.py 0.2.0
-```
+   Add a `## 0.6.0` section to `CHANGELOG.md` saying, for users, what changed or was
+   added. It becomes the GitHub release notes and the "what's new" message that
+   Claude shows after the update. CI fails without it.
 
-Add a `## 0.2.0` section to `CHANGELOG.md` saying, for users, what changed or was
-added. It becomes the GitHub release notes and the "what's new" message that Claude
-shows after the update. CI fails without it.
+2. **Ship it.** Do one of these:
+   - On GitHub, open **Actions → Release → Run workflow** on `main`.
+   - Push a tag that matches the version, e.g. `v0.6.0`.
 
-```bash
-git commit -am "Release 0.2.0"
-```
+   The workflow runs the tests on Windows, builds the `.exe`, `.mcpb` and
+   `outlook-mcp-windows-<version>.zip`, and tests the built `.exe` end to end. Then
+   it creates the release as a draft, uploads the files and publishes it. Installed
+   extensions pick it up within about an hour, from their next new chat.
 
-```bash
-git push origin main
-```
+**Protections for user machines:**
+
+- A released version is never rebuilt or replaced. A fix always needs a new version.
+- Only published releases are used, never drafts or pre-releases.
+- Every download is checked against GitHub's SHA-256 digest before it is unpacked.
+- A version that fails to start three times is skipped, and the previous one keeps
+  working.
+- **To stop a bad release, delete it or mark it as a pre-release on GitHub.**
+  Installed extensions stop using it at their next update check, and go back to
+  the newest release that is still published.
+
+Recommended repository settings (**Settings → Rules → Rulesets**): protect `main`,
+and allow only maintainers to create `v*` tags.
 
 `bump_version.py` updates every version field (`plugin.json`,
 `packaging/manifest.json`, `pyproject.toml`, `__init__.py`). CI fails if they ever

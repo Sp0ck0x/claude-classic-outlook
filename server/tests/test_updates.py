@@ -191,3 +191,32 @@ def Path_src():
     from pathlib import Path
 
     return Path(updater.__file__).resolve().parents[1]
+
+
+def test_withdrawn_release_goes_back(served, monkeypatch):
+    for v in ("0.6.0", "0.7.0"):
+        data = _zip({"outlook-mcp/outlook-mcp.exe": v.encode()})
+        rel = _release(v, data)
+        served[rel["assets"][0]["browser_download_url"]] = data
+        updater.download_and_install(rel, current="0.5.0")
+    assert updater.best_installed("0.5.0").name == "0.7.0"
+
+    # 0.7.0 is deleted on GitHub: the latest release is 0.6.0 again
+    monkeypatch.setattr(updater, "latest_release", lambda: {"tag_name": "v0.6.0", "assets": []})
+    updater.check_now("0.5.0")
+    assert updater.best_installed("0.5.0").name == "0.6.0"
+
+    # every release withdrawn: back to the extension's own build
+    monkeypatch.setattr(updater, "latest_release", lambda: None)
+    updater.check_now("0.5.0")
+    assert updater.best_installed("0.5.0") is None
+
+
+def test_only_published_stable_releases_count(monkeypatch):
+    import json as _json
+
+    for rel, ok in (({"tag_name": "v0.6.0"}, True), ({"tag_name": "v0.6.0", "prerelease": True}, False),
+                    ({"tag_name": "v0.6.0", "draft": True}, False), ({"tag_name": "v0.6.0-beta"}, False),
+                    ({"tag_name": "main"}, False)):
+        monkeypatch.setattr(updater, "_get", lambda url, timeout=20, r=rel: _Resp(_json.dumps(r).encode()))
+        assert (updater.latest_release() is not None) is ok, rel

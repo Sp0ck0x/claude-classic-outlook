@@ -4,6 +4,13 @@ Katrai versijai šeit ir sadaļa `## <versija>`. Tās teksts kļūst par GitHub
 versijas aprakstu, un pēc atjaunināšanas Claude to parāda lietotājiem kā
 paziņojumu „Kas jauns”. Rakstiet īsi un vienkārši, lietotājiem saprotamā valodā.
 
+## 0.5.1
+
+- **Drošāka atjaunināšana.** Jaunas versijas tiek izlaistas tikai tad, kad uzturētājs tās
+  apzināti publicē. Parastas izmaiņas kodā datoros nenonāk.
+- Ja izlaistā versija izrādās kļūdaina un tiek atsaukta, datori pie nākamās
+  pārbaudes paši atgriežas pie iepriekšējās versijas.
+
 ## 0.5.0
 
 - **Automātiska atjaunināšana.** Spraudnis pats pārbauda, vai GitHub ir jauna versija,

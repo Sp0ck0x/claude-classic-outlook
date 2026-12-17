@@ -1,7 +1,8 @@
 name: Release
 
 # Nothing ships on a push to main. A maintainer publishes a release on GitHub (Releases -> Draft a new release ->
-# new tag vX.Y.Z matching the version in the files -> Publish release). Creating the v* tag that way is limited to
+# new tag vX.Y.Z matching the version in the files -> Publish release), or pushes the tag from git
+# (git tag vX.Y.Z && git push origin vX.Y.Z). Creating the v* tag that way is limited to
 # maintainers by a tag ruleset. This workflow then builds, tests and attaches the files; installed extensions update
 # only once the files are there.
 # Prepare the version first (any time; merging it to main publishes nothing):
@@ -17,6 +18,8 @@ name: Release
 on:
   release:
     types: [published]
+  push:
+    tags: ["v*.*.*"]   # a maintainer pushing the tag from git also releases (only maintainers may create v* tags)
 
 permissions:
   contents: write
@@ -28,6 +31,8 @@ concurrency:
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      skip: ${{ steps.plan.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -37,28 +42,48 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
         run: |
           uv run --no-project python scripts/bump_version.py --check
           if ($LASTEXITCODE -ne 0) { throw "Version numbers differ between files, or CHANGELOG.md has no section for this version." }
           $v = (uv run --no-project python -c "import json;print(json.load(open('.claude-plugin/plugin.json'))['version'])").Trim()
           if ($env:TAG -ne "v$v") { throw "Release tag $env:TAG does not match version $v in the files (expected v$v)." }
+          $ErrorActionPreference = "Continue"
+          gh release view $env:TAG *> $null
+          $exists = ($LASTEXITCODE -eq 0)
+          $global:LASTEXITCODE = 0
+          $ErrorActionPreference = "Stop"
+          if ($exists -and $env:GITHUB_EVENT_NAME -eq "push") {
+            # Published in the browser: that "release" event run builds it; this tag-push run has nothing to do.
+            Write-Output "$env:TAG was published as a release; its own run builds it."
+            "skip=true" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+          if (-not $exists) {
+            # Tag pushed from git: make a draft release on that tag; it is published once the files are attached.
+            gh release create $env:TAG --draft --verify-tag --title "Classic Outlook $env:TAG" --notes "Building..."
+            if ($LASTEXITCODE -ne 0) { throw "Could not create the draft release for $env:TAG" }
+          }
           $assets = (gh release view $env:TAG --json assets --jq ".assets | length")
           if ([int]$assets -gt 0) { throw "$env:TAG already has files. Released files are never replaced: make a new version." }
           "tag=$env:TAG" >> $env:GITHUB_OUTPUT
           Write-Output "Will build, test and attach the files to $env:TAG."
 
       - uses: actions/setup-node@v4
+        if: steps.plan.outputs.skip != 'true'
         with:
           node-version: 22
 
       - name: Tests
+        if: steps.plan.outputs.skip != 'true'
         run: uv run --directory server --extra dev pytest -q
 
       - name: Build Windows executable and .mcpb bundle
+        if: steps.plan.outputs.skip != 'true'
         run: uv run --directory server --with pyinstaller python ../scripts/build_mcpb.py
 
       - name: Test the built executable end to end
+        if: steps.plan.outputs.skip != 'true'
         shell: pwsh
         run: |
           $exe = "$PWD\build\bundle\server\outlook-mcp\outlook-mcp.exe"
@@ -74,6 +99,7 @@ jobs:
           $global:LASTEXITCODE = 0
 
       - name: Attach the files and the release notes
+        if: steps.plan.outputs.skip != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -84,19 +110,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "CHANGELOG.md has no section for $env:TAG" }
           gh release upload $env:TAG $files
           if ($LASTEXITCODE -ne 0) { throw "Could not upload the files" }
-          gh release edit $env:TAG --notes-file notes.md
-          if ($LASTEXITCODE -ne 0) { throw "Could not set the release notes" }
+          gh release edit $env:TAG --notes-file notes.md --title "Classic Outlook $env:TAG" --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw "Could not publish the release" }
 
       - name: On failure, keep the release away from users
         if: failure()
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
           BUILT: ${{ steps.plan.outputs.tag }}
         run: |
           # Leave alone a release that already had its files before this run (e.g. re-published): never hide a good one.
+          $ErrorActionPreference = "Continue"
           $assets = [int](gh release view $env:TAG --json assets --jq ".assets | length")
+          if ($LASTEXITCODE -ne 0) { Write-Output "No release for $env:TAG; nothing to hide."; exit 0 }
           if (-not $env:BUILT -and $assets -gt 0) { Write-Output "Release already had files; left as it is."; exit 0 }
           gh release edit $env:TAG --prerelease --notes "BUILD FAILED - not installed by anyone. See the Actions log. Fix it, then delete this release and its tag, or release a new version."
 
@@ -104,7 +132,7 @@ jobs:
   # are attached; a problem here never affects the release itself.
   mcp-registry:
     needs: build
-    if: ${{ !github.event.release.prerelease }}
+    if: ${{ !github.event.release.prerelease && needs.build.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     continue-on-error: true
     permissions:
@@ -119,7 +147,7 @@ jobs:
       - name: Write server.json for this release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
         run: |
           sha=$(gh release view "$TAG" --json assets --jq '.assets[] | select(.name | endswith(".mcpb")) | .digest')
           test -n "$sha" || { echo "No .mcpb digest on $TAG"; exit 1; }

@@ -545,6 +545,19 @@ published GitHub Release, and a release is made only when a maintainer decides.
      `CHANGELOG.md`.
    - Press **Publish release**.
 
+   Or push the tag with git:
+
+   ```bash
+   git tag v0.6.0 origin/main
+   ```
+
+   ```bash
+   git push origin v0.6.0
+   ```
+
+   The workflow then creates the release itself. In both cases, only maintainers can
+   create `v*` tags.
+
    The workflow runs the tests on Windows, builds the `.exe`, `.mcpb` and
    `outlook-mcp-windows-<version>.zip`, tests the built `.exe` end to end, and
    attaches the files. That takes about 10 minutes. Installed extensions update

@@ -93,8 +93,6 @@ You need:
   Outlook shows a **New Outlook** switch in the top-right corner, it must be
   **off**.
 - **The Claude Desktop app** for Windows (download it from claude.ai/download).
-- **Access to this GitHub repository.** It is private, so you must be signed in
-  to GitHub with an account that has access.
 
 ## Installation (Claude Desktop, recommended)
 

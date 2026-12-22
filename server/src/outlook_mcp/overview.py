@@ -43,7 +43,7 @@ TEXT = {
         "none": "Nothing here.",
         "k_notes_week": "Delivery notes this week", "k_notes_30": "Delivery notes (30 days)",
         "k_lines_30": "Lines (30 days)", "k_problems": "With problems (30 days)", "k_noorder": "Without an order",
-        "h_in": ["Date", "Supplier", "Delivery note", "Order", "Project", "Item code", "Item", "Qty", "Unit",
+        "h_in": ["Date", "Supplier", "Delivery note", "Order", "Project", "Ordered by", "Item code", "Item", "Qty", "Unit",
                  "Condition", "Remarks"],
         "week": "Week {w}, {y}  ·  {a} – {b}  ·  {n} delivery note(s)",
         "lines": "{n} line(s)", "ok": "OK", "problems": "Problems", "noorder": "No order - fill in",
@@ -67,7 +67,7 @@ TEXT = {
         "none": "Nav.",
         "k_notes_week": "Pavadzīmes šonedēļ", "k_notes_30": "Pavadzīmes (30 d.)", "k_lines_30": "Pozīcijas (30 d.)",
         "k_problems": "Ar problēmām (30 d.)", "k_noorder": "Bez pasūtījuma",
-        "h_in": ["Datums", "Piegādātājs", "Pavadzīme", "Pasūtījums", "Projekts", "Artikuls", "Prece", "Daudz.",
+        "h_in": ["Datums", "Piegādātājs", "Pavadzīme", "Pasūtījums", "Projekts", "Pasūtītājs", "Artikuls", "Prece", "Daudz.",
                  "Mērv.", "Stāvoklis", "Piezīmes"],
         "week": "{y}. g. {w}. nedēļa  ·  {a} – {b}  ·  {n} pavadzīme(s)",
         "lines": "{n} poz.", "ok": "OK", "problems": "Problēmas", "noorder": "Nav pasūtījuma - aizpildīt",
@@ -337,7 +337,8 @@ def _build_orders(wb: Workbook, t: dict, orders: list[dict], lines: list[dict], 
         r += 1
     _widths(ws, [19, 28, 11, 24, 46, 14, 11, 13, 11, 16, 34, 16, 18])
     _print_setup(ws, hr)
-    ws.auto_filter.ref = None
+    # Filter / sort buttons on the header row: by project, supplier, person who ordered, status...
+    ws.auto_filter.ref = f"A{hr}:{get_column_letter(n)}{max(r, hr + 1)}"
 
 
 # ---- incoming goods -------------------------------------------------------
@@ -351,13 +352,17 @@ def _build_incoming(wb: Workbook, t: dict, orders: list[dict], lines: list[dict]
             continue
         key = (d, str(ln.get("delivery_note_no") or ""), str(ln.get("supplier") or ""))
         notes.setdefault(key, {"date": d, "note": ln.get("delivery_note_no"), "supplier": ln.get("supplier"),
-                               "orders": [], "projects": [], "lines": []})
+                               "orders": [], "projects": [], "by": [], "lines": []})
         n = notes[key]
         n["lines"].append(ln)
         for f, k in (("order_no", "orders"), ("project_no", "projects")):
             v = ln.get(f)
             if v and str(v) not in n[k]:
                 n[k].append(str(v))
+        o = order_by_no.get(normalize_order_no(ln.get("order_no")), {})
+        by = next((o[h] for h in ORDERED_BY_HEADERS if o.get(h)), None)
+        if by and str(by) not in n["by"]:
+            n["by"].append(str(by))
 
     def no_order(n):
         return any(_is_fill_in(order_by_no.get(normalize_order_no(o), {})) for o in n["orders"]) or not n["orders"]
@@ -400,29 +405,37 @@ def _build_incoming(wb: Workbook, t: dict, orders: list[dict], lines: list[dict]
             bad, missing = has_problem(n), no_order(n)
             state = t["noorder"] if missing else (t["problems"] if bad else t["ok"])
             common, own = _split_notes([ln.get("notes") for ln in n["lines"]])
-            vals = [n["date"], n["supplier"], n["note"], ", ".join(n["orders"]) or None,
-                    ", ".join(n["projects"]) or None, None, t["lines"].format(n=len(n["lines"])), None, None, state,
-                    common]
+            head = [n["date"], n["supplier"], n["note"], ", ".join(n["orders"]) or None,
+                    ", ".join(n["projects"]) or None, ", ".join(n["by"]) or None]
+            vals = head + [None, t["lines"].format(n=len(n["lines"])), None, None, state, common]
             fill = FILL["yellow"] if missing else (FILL["orange"] if bad else FILL["grey"])
             for i, v in enumerate(vals, 1):
                 c = ws.cell(r, i, v)
                 c.fill = fill
-                c.font = Font(bold=i != 11, size=10 if i == 11 else 11, color=GREY_TXT if i == 11 else "000000")
-                c.alignment = Alignment(vertical="top", wrap_text=i in (2, 4, 10, 11))
+                c.font = Font(bold=i != 12, size=10 if i == 12 else 11, color=GREY_TXT if i == 12 else "000000")
+                c.alignment = Alignment(vertical="top", wrap_text=i in (2, 4, 6, 11, 12))
                 if isinstance(v, date):
                     c.number_format = "dd.mm.yyyy"
-            ws.cell(r, 10).font = Font(bold=True, color="C00000" if (bad or missing) else "375623")
+            ws.cell(r, 11).font = Font(bold=True, color="C00000" if (bad or missing) else "375623")
             r += 1
             for ln, note in zip(n["lines"], own):
                 cond = str(ln.get("condition") or "OK")
-                vals = [None, None, None, None, None, ln.get("item_code"), ln.get("item"), ln.get("quantity"),
+                # The delivery's own columns are repeated in light grey, so filtering by supplier, project or
+                # person keeps the lines together with their delivery row.
+                vals = [n["date"], n["supplier"], n["note"], ln.get("order_no"), ln.get("project_no"),
+                        ", ".join(n["by"]) or None, ln.get("item_code"), ln.get("item"), ln.get("quantity"),
                         ln.get("unit"), t.get("condition", {}).get(cond, cond), note]
                 for i, v in enumerate(vals, 1):
                     c = ws.cell(r, i, v)
                     c.border = LINE
-                    c.alignment = Alignment(vertical="top", wrap_text=i in (7, 11), indent=1 if i == 7 else 0)
-                    c.font = Font(size=10, color=GREY_TXT if i in (6, 11) else "000000")
-                cc = ws.cell(r, 10)
+                    c.alignment = Alignment(vertical="top", wrap_text=i in (8, 12), indent=1 if i == 8 else 0)
+                    if i <= 6:
+                        c.font = Font(size=9, color="BFBFBF")
+                        if isinstance(v, date):
+                            c.number_format = "dd.mm.yyyy"
+                    else:
+                        c.font = Font(size=10, color=GREY_TXT if i in (7, 12) else "000000")
+                cc = ws.cell(r, 11)
                 if cond.casefold() != "ok":
                     cc.fill = FILL["red"]
                     cc.font = Font(size=10, bold=True, color="C00000")
@@ -433,5 +446,6 @@ def _build_incoming(wb: Workbook, t: dict, orders: list[dict], lines: list[dict]
     if len(recent) < len(notes):
         c = ws.cell(r, 1, t["older"])
         c.font = Font(italic=True, color=GREY_TXT)
-    _widths(ws, [11, 26, 16, 24, 11, 16, 46, 8, 7, 22, 44])
+    _widths(ws, [11, 26, 16, 24, 11, 16, 16, 46, 8, 7, 22, 44])
     _print_setup(ws, hr)
+    ws.auto_filter.ref = f"A{hr}:{get_column_letter(ncol)}{max(r, hr + 1)}"

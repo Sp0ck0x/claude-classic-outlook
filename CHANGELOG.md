@@ -11,6 +11,9 @@ Claude shows it to users as a "what's new" message, in their own language. Write
     shows its delivery note numbers and any missing or damaged items.
   - **Incoming goods** (Latvian: *Ienākošās preces*): delivery notes of the last 90 days by week, with their lines
     and condition.
+- Both sheets have **filter and sort buttons** on the header row: find everything for a project, a supplier or the
+  person who ordered it. On *Incoming goods* every line keeps its delivery's supplier, order and project, so a
+  filter shows the whole delivery.
 - **The list of already read emails is no longer in the shared workbook.** It is kept on the Outlook PC only.
   The *Processed Emails* sheet of an existing workbook is moved there automatically on the next update.
 

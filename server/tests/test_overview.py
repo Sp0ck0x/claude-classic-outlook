@@ -69,8 +69,19 @@ def test_incoming_goods_by_week(tmp_path):
     rows = _cells(wb["Incoming goods"])
     weeks = [r[0] for r in rows if isinstance(r[0], str) and r[0].startswith("Week")]
     assert weeks[0].startswith("Week 52, 2026") and weeks[1].startswith("Week 51, 2026")
-    note_rows = [r for r in rows if r[2] in ("N1", "N2")]
-    assert [r[9] for r in note_rows] == ["No order - fill in", "Problems"]
+    note_rows = [r for r in rows if r[2] in ("N1", "N2") and "line" in str(r[7])]
+    assert [r[10] for r in note_rows] == ["No order - fill in", "Problems"]
+    # every line carries its delivery's supplier and order, so a filter keeps them together
+    drill = next(r for r in rows if r[7] == "Drill")
+    assert drill[1] == "Tools SIA" and drill[2] == "N2"
+
+
+def test_overview_sheets_have_filters(tmp_path):
+    p, _ = _tracker(tmp_path)
+    wb = load_workbook(p)
+    build_overview(wb, NOW)
+    assert wb["Overview"].auto_filter.ref.startswith("A7:M")
+    assert wb["Incoming goods"].auto_filter.ref.startswith("A7:L")
 
 
 def test_latvian_workbook_gets_latvian_sheets(tmp_path):

@@ -4,8 +4,13 @@ The workbook is the single source of truth, so tracking survives restarts and
 can be edited by hand:
 
   Sheet "Orders"            one row per order, matched on "Order No"
-  Sheet "Processed Emails"  every email Claude has already looked at, so the
-                            next run only scans new mail
+  Sheet "Arrived Orders"    one row per delivery-note line
+  Overview sheets           rebuilt on every save (see overview.py)
+
+The list of emails Claude has already looked at is kept on this PC only
+(%LOCALAPPDATA%\\claude-outlook\\state), not in the shared workbook. Workbooks from
+earlier versions still have a "Processed Emails" sheet: it is moved to the local
+file on the next save.
 
 Columns are matched by header text, so the user may reorder columns, add their
 own columns, sort or filter: unknown columns are left untouched.
@@ -13,6 +18,8 @@ own columns, sort or filter: unknown columns are left untouched.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -123,9 +130,8 @@ FILL_IN_NOTE = (f"{FILL_IN_MARKER}: no order found - enter who ordered it and wh
 # Old header -> new header. Existing workbooks get the column renamed instead of a duplicate column.
 HEADER_ALIASES = {"Supplier": ["Customer / Supplier"]}
 
-# Sheet order in the workbook (Processed Emails is technical, so it goes last).
-SHEETS = [(ORDERS_SHEET, ORDER_FIELDS), (DELIVERIES_SHEET, DELIVERY_FIELDS),
-          (CONTACTS_SHEET, CONTACT_FIELDS), (PROCESSED_SHEET, PROCESSED_FIELDS)]
+# Data sheets the plugin keeps in the workbook. "Processed Emails" is no longer one of them: it lives on this PC.
+SHEETS = [(ORDERS_SHEET, ORDER_FIELDS), (DELIVERIES_SHEET, DELIVERY_FIELDS), (CONTACTS_SHEET, CONTACT_FIELDS)]
 
 HEADER_FILL = PatternFill("solid", fgColor="1F4E78")
 HEADER_FONT = Font(bold=True, color="FFFFFF")
@@ -208,11 +214,71 @@ def _retry(fn, attempts: int = 5, delay: float = 1.0):
 
 
 class OrderTracker:
-    def __init__(self, path: Path, backup_dir: Path | None = None, keep_backups: int = 30):
+    def __init__(self, path: Path, backup_dir: Path | None = None, keep_backups: int = 30,
+                 state_dir: Path | None = None):
         self.path = Path(path)
         self.backup_dir = backup_dir
         self.keep_backups = keep_backups
         self.retry_delay = 1.0
+        if state_dir is None:
+            from .config import state_dir as _state_dir
+            state_dir = _state_dir()
+        self.state_dir = Path(state_dir)
+
+    # ---- processed emails (kept on this PC, not in the shared workbook) ------
+    @property
+    def processed_file(self) -> Path:
+        try:
+            ident = str(self.path.resolve())
+        except OSError:
+            ident = str(self.path)
+        digest = hashlib.sha1(ident.casefold().encode("utf-8")).hexdigest()[:12]
+        return self.state_dir / f"processed-{self.path.stem}-{digest}.jsonl"
+
+    def _read_processed(self) -> list[dict]:
+        f = self.processed_file
+        if not f.exists():
+            return []
+        out = []
+        with open(f, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if line:
+                    try:
+                        out.append(json.loads(line))
+                    except ValueError:
+                        pass
+        return out
+
+    def _append_processed(self, entries: list[dict]):
+        if not entries:
+            return
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        with open(self.processed_file, "a", encoding="utf-8") as fh:
+            for e in entries:
+                fh.write(json.dumps(e, ensure_ascii=False, default=str) + "\n")
+
+    @staticmethod
+    def _sheet_processed(ws) -> list[dict]:
+        rows = ws.iter_rows(values_only=True)
+        hdr = [str(h).strip() if h else "" for h in (next(rows, None) or ())]
+        by_header = {h: k for k, h in PROCESSED_FIELDS}
+        out = []
+        for r in rows:
+            rec = {by_header[h]: v for h, v in zip(hdr, r) if h in by_header and v not in (None, "")}
+            if rec.get("message_key"):
+                rec["message_key"] = str(rec["message_key"])
+                out.append(rec)
+        return out
+
+    def _migrate_processed_sheet(self, wb: Workbook):
+        """Move a "Processed Emails" sheet from an older workbook to the local file, then drop the sheet."""
+        if PROCESSED_SHEET not in wb.sheetnames:
+            return
+        known = {str(e.get("message_key")) for e in self._read_processed()}
+        self._append_processed([e for e in self._sheet_processed(wb[PROCESSED_SHEET])
+                                if e["message_key"] not in known])
+        wb.remove(wb[PROCESSED_SHEET])
 
     # ---- workbook io ------------------------------------------------------
     def _check_writable(self):
@@ -252,9 +318,9 @@ class OrderTracker:
             wb.remove(wb.active)
         for title, fields in SHEETS:
             if title not in wb.sheetnames:
-                # New sheets go before "Processed Emails" so the technical sheet stays last.
-                idx = wb.sheetnames.index(PROCESSED_SHEET) if PROCESSED_SHEET in wb.sheetnames else len(wb.sheetnames)
-                ws = wb.create_sheet(title, idx)
+                # Right after the data sheets that already exist, so the user's own sheets stay at the end.
+                present = [wb.sheetnames.index(t) for t, _ in SHEETS if t in wb.sheetnames]
+                ws = wb.create_sheet(title, max(present) + 1 if present else len(wb.sheetnames))
                 for i, (_, header) in enumerate(fields, 1):
                     ws.cell(1, i, header)
             self._ensure_headers(wb[title], fields)
@@ -281,7 +347,10 @@ class OrderTracker:
         return cols
 
     def _save(self, wb: Workbook):
+        self._migrate_processed_sheet(wb)
         self._style(wb)
+        from .overview import build_overview
+        build_overview(wb)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         # "~$" prefix and ".tmp" suffix: OneDrive and Excel ignore such files, so the temp file isn't synced.
         fd, tmp = tempfile.mkstemp(prefix="~$tracker-", suffix=".tmp", dir=self.path.parent)
@@ -337,22 +406,15 @@ class OrderTracker:
 
     # ---- reading ----------------------------------------------------------
     def processed_keys(self) -> set[str]:
-        if not self.path.exists():
-            return set()
-        wb = load_workbook(self.path, read_only=True)
-        try:
-            if PROCESSED_SHEET not in wb.sheetnames:
-                return set()
-            ws = wb[PROCESSED_SHEET]
-            rows = ws.iter_rows(values_only=True)
-            header = next(rows, None) or ()
+        keys = {str(e.get("message_key")) for e in self._read_processed() if e.get("message_key")}
+        if self.path.exists():  # older workbooks: sheet not yet moved to the local file
+            wb = load_workbook(self.path, read_only=True)
             try:
-                idx = [str(h).strip() if h else "" for h in header].index(dict(PROCESSED_FIELDS)["message_key"])
-            except ValueError:
-                return set()
-            return {str(r[idx]) for r in rows if idx < len(r) and r[idx]}
-        finally:
-            wb.close()
+                if PROCESSED_SHEET in wb.sheetnames:
+                    keys |= {e["message_key"] for e in self._sheet_processed(wb[PROCESSED_SHEET])}
+            finally:
+                wb.close()
+        return keys
 
     def info(self) -> dict:
         if not self.path.exists():
@@ -367,17 +429,15 @@ class OrderTracker:
                     rec = dict(zip(hdr, r))
                     if rec.get(HEADER["order_no"]):
                         orders.append(rec)
-            processed, last_email = 0, None
+            entries = {str(e["message_key"]): e for e in self._read_processed() if e.get("message_key")}
             if PROCESSED_SHEET in wb.sheetnames:
-                rows = list(wb[PROCESSED_SHEET].iter_rows(values_only=True))
-                hdr = [str(h).strip() if h else "" for h in (rows[0] if rows else [])]
-                di = hdr.index("Email Date") if "Email Date" in hdr else None
-                for r in rows[1:]:
-                    if r and r[0]:
-                        processed += 1
-                        d = _as_dt(r[di]) if di is not None and di < len(r) else None
-                        if d and (last_email is None or d > last_email):
-                            last_email = d
+                for e in self._sheet_processed(wb[PROCESSED_SHEET]):
+                    entries.setdefault(e["message_key"], e)
+            processed, last_email = len(entries), None
+            for e in entries.values():
+                d = _as_dt(parse_date(e.get("date")))
+                if d and (last_email is None or d > last_email):
+                    last_email = d
             by_status: dict[str, int] = {}
             for o in orders:
                 st = str(o.get(HEADER["status"]) or "(none)")
@@ -388,6 +448,7 @@ class OrderTracker:
                 "orders": len(orders),
                 "orders_by_status": by_status,
                 "processed_emails": processed,
+                "processed_emails_file": str(self.processed_file),
                 "newest_processed_email": last_email.isoformat(timespec="minutes") if last_email else None,
                 "arrived_order_lines": max(0, last_row(wb[DELIVERIES_SHEET]) - 1) if DELIVERIES_SHEET in wb.sheetnames else 0,
                 "supplier_contacts": max(0, last_row(wb[CONTACTS_SHEET]) - 1) if CONTACTS_SHEET in wb.sheetnames else 0,
@@ -454,24 +515,22 @@ class OrderTracker:
         created, updated = self._upsert_orders(wb, orders, emails, now)
         c_added, c_updated = self._upsert_contacts(wb, contacts or [], emails, now)
 
-        pws = wb[PROCESSED_SHEET]
-        pcols = self._ensure_headers(pws, PROCESSED_FIELDS)
-        known = {str(pws.cell(r, pcols["message_key"]).value) for r in range(2, last_row(pws) + 1)}
-        logged = 0
+        self._save(wb)  # also moves an old "Processed Emails" sheet to the local file
+
+        # Logged after the workbook is saved: if saving fails, the emails are simply read again next time.
+        known = self.processed_keys()
+        new = []
         for key, order_nos in results.items():
             if key in known or key not in emails:
                 continue
             e = emails[key]
-            r = last_row(pws) + 1
-            vals = {"message_key": key, "date": e.date, "direction": e.direction, "sender": e.sender, "to": e.to,
-                    "subject": e.subject, "folder": e.folder, "result": "order" if order_nos else "not an order",
-                    "order_nos": ", ".join(order_nos) or None, "processed_at": now}
-            for f, v in vals.items():
-                pws.cell(r, pcols[f], v)
+            new.append({"message_key": key, "date": e.date, "direction": e.direction, "sender": e.sender,
+                        "to": e.to, "subject": e.subject, "folder": e.folder,
+                        "result": "order" if order_nos else "not an order",
+                        "order_nos": ", ".join(order_nos) or None, "processed_at": now})
             known.add(key)
-            logged += 1
-
-        self._save(wb)
+        self._append_processed(new)
+        logged = len(new)
         res = {"created": created, "updated": updated, "emails_logged": logged, "tracker": str(self.path)}
         if contacts:
             res.update(contacts_added=c_added, contacts_updated=c_updated)

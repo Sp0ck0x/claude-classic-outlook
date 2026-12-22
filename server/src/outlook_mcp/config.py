@@ -235,3 +235,10 @@ def backup_dir() -> Path:
     base = os.environ.get("LOCALAPPDATA")
     root = Path(base) if base else Path.home() / ".local" / "share"
     return root / "claude-outlook" / "backups"
+
+
+def state_dir() -> Path:
+    """Local plugin state that must not go into the shared workbook (e.g. which emails were already read)."""
+    base = os.environ.get("LOCALAPPDATA")
+    root = Path(base) if base else Path.home() / ".local" / "share"
+    return root / "claude-outlook" / "state"

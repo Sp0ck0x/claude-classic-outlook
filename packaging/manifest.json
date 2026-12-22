@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "classic-outlook",
   "display_name": "Classic Outlook",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Read Classic Outlook on Windows (all accounts and folders, incoming and sent) and track orders in Excel.",
   "long_description": "Connects Claude to the Classic Outlook desktop app on this PC through Outlook's own automation interface (COM). Mail access is read-only. Keeps an Excel tracker of supplier orders up to date from your email (from a start date you choose); the workbook can live in OneDrive so colleagues can view it. The workbook has three sheets: Orders, Arrived Orders (from photos of delivery notes) and Supplier Contacts (collected from emails). One-click buttons in the + menu: Update orders now, Record arrived delivery (photo), Open orders report, Collect supplier contacts, Choose Excel file, Check Outlook connection. Requires Classic Outlook (not 'New Outlook') to be running.",
   "author": {

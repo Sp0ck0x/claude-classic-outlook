@@ -60,8 +60,10 @@ def test_non_order_emails_logged_and_user_columns_preserved(tracker_path):
              {"b": email("b", 2), "c": email("c", 2)}, {"b": ["B2"], "c": []})
     (row,) = rows(tracker_path)
     assert row["My Comment"] == "call them" and row["Invoice No"] == "INV-9"
-    processed = rows(tracker_path, "Processed Emails")
-    assert [p["Result"] for p in processed] == ["order", "order", "not an order"]
+    assert "Processed Emails" not in load_workbook(tracker_path).sheetnames  # kept on this PC, not in the workbook
+    processed = t._read_processed()
+    assert [p["result"] for p in processed] == ["order", "order", "not an order"]
+    assert t.processed_keys() == {"a", "b", "c"}
     info = t.info()
     assert info["orders"] == 1 and info["processed_emails"] == 3 and info["orders_by_status"] == {"Paid": 1}
 
@@ -171,21 +173,28 @@ def test_contacts_added_once_and_never_overwritten(tracker_path):
     assert c["Supplies"] == "glass, sealed units"
     assert c["Email"] == "janis@glass.example"
     assert c["First Seen"].day == 3 and c["Last Email"].day == 9
-    assert load_workbook(tracker_path).sheetnames == ["Orders", "Arrived Orders", "Supplier Contacts", "Processed Emails"]
+    assert load_workbook(tracker_path).sheetnames == ["Overview", "Incoming goods", "Orders", "Arrived Orders",
+                                                      "Supplier Contacts"]
 
 
-def test_new_sheets_inserted_before_processed_in_old_workbook(tracker_path):
+def test_old_processed_sheet_moves_to_this_pc(tracker_path):
     from openpyxl import Workbook, load_workbook
 
     wb = Workbook()
     wb.active.title = "Orders"
     wb["Orders"].append(["Order No", "Status"])
-    wb.create_sheet("Processed Emails").append(["Message Key"])
+    ps = wb.create_sheet("Processed Emails")
+    ps.append(["Message Key", "Email Date", "Result"])
+    ps.append(["old-1", datetime(2026, 11, 2, 9, 0), "not an order"])
     wb.create_sheet("My notes")
     wb.save(tracker_path)
-    OrderTracker(tracker_path).record_contacts([{"company": "X", "name": "Y"}], {})
-    assert load_workbook(tracker_path).sheetnames == ["Orders", "Arrived Orders", "Supplier Contacts",
-                                                      "Processed Emails", "My notes"]
+    t = OrderTracker(tracker_path)
+    assert t.processed_keys() == {"old-1"}  # read from the sheet before it is moved
+    t.record_contacts([{"company": "X", "name": "Y"}], {})
+    assert load_workbook(tracker_path).sheetnames == ["Overview", "Incoming goods", "Orders", "Arrived Orders",
+                                                      "Supplier Contacts", "My notes"]
+    assert t.processed_keys() == {"old-1"} and t.info()["processed_emails"] == 1
+    assert t.processed_file.parent == t.state_dir and t.processed_file.exists()
 
 
 def test_old_customer_supplier_column_is_renamed(tracker_path):

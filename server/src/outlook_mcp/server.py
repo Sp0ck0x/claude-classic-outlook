@@ -218,8 +218,8 @@ async def set_tracker_file(
                                                   "dialog on the user's PC so they can pick or name the file.")] = None,
 ) -> dict:
     """Choose which Excel workbook orders are tracked in (e.g. one in a shared OneDrive folder) and remember it for
-    all future runs. An existing workbook keeps its other sheets; the Orders and Processed Emails sheets are added
-    if missing."""
+    all future runs. An existing workbook keeps its other sheets; the Orders, Arrived Orders, Supplier Contacts and
+    overview sheets are added if missing."""
     return await com.run("set_tracker_file", path)
 
 

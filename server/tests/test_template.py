@@ -18,8 +18,8 @@ def _make_template():
 
 def test_template_is_filled_from_row_2_and_keeps_extras(tmp_path):
     p = _make_template().build(tmp_path / "t.xlsx")
-    assert load_workbook(p).sheetnames == ["Orders", "Arrived Orders", "Supplier Contacts", "Processed Emails",
-                                           "Instructions"]
+    assert load_workbook(p).sheetnames == ["Overview", "Incoming goods", "Orders", "Arrived Orders",
+                                           "Supplier Contacts", "Instructions"]
     t = OrderTracker(p)
     e = EmailRef("k1", datetime(2026, 12, 1), "Sent", "me", "s@x.lv", "A26-01 Stikli", "Sent")
     t.record([{"order_no": "A26-01 Stikli", "counterparty": "Stikli SIA", "source_message_ids": ["k1"]}],

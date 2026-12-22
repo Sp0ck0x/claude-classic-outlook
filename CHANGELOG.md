@@ -3,6 +3,17 @@
 Each version has a `## <version>` section. Its text becomes the GitHub release notes, and after an update
 Claude shows it to users as a "what's new" message, in their own language. Write it for users: short and plain.
 
+## 0.6.0
+
+- **New overview sheets** at the front of the workbook, rebuilt on every update and easy to read on any screen:
+  - **Overview** (Latvian: *Pārskats*): summary tiles, then orders grouped as overdue, partly delivered or with
+    problems, delivery notes without an order, waiting for delivery, and arrived in the last 14 days. Each order
+    shows its delivery note numbers and any missing or damaged items.
+  - **Incoming goods** (Latvian: *Ienākošās preces*): delivery notes of the last 90 days by week, with their lines
+    and condition.
+- **The list of already read emails is no longer in the shared workbook.** It is kept on the Outlook PC only.
+  The *Processed Emails* sheet of an existing workbook is moved there automatically on the next update.
+
 ## 0.5.2
 
 - **Languages: English and Latvian.** The documentation, buttons and notes in the workbook are now in English.

@@ -52,7 +52,7 @@ def test_overview_groups_orders(tmp_path):
     build_overview(wb, NOW)
     ws = wb["Overview"]
     assert wb.sheetnames[:2] == ["Overview", "Incoming goods"]
-    assert _section_rows(ws, "OVERDUE") == ["LATE-1"]
+    assert _section_rows(ws, "PROMISED DATE PASSED") == ["LATE-1"]
     assert _section_rows(ws, "WAITING") == ["WAIT-1"]
     assert _section_rows(ws, "PARTLY") == ["PART-1"]
     assert _section_rows(ws, "DELIVERY NOTE WITHOUT") == ["DN N2"]

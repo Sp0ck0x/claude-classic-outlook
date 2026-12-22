@@ -324,7 +324,7 @@ contact it finds in emails that isn't on the list yet.
 
 **Overview and Incoming goods** (first two sheets, read-only). Rebuilt on every
 update, so they are always current:
-- *Overview*: summary tiles, then orders grouped as overdue, partly delivered or with
+- *Overview*: summary tiles, then orders grouped as promised date passed without an arrival, partly delivered or with
   problems, delivery notes without an order, waiting for delivery, and arrived in the
   last 14 days. Each order shows its delivery note numbers and any missing or damaged
   items.

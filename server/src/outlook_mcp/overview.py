@@ -1,6 +1,6 @@
 """Read-only overview sheets, rebuilt from the data sheets every time the workbook is saved.
 
-  "Overview" / "Pārskats"               orders that need attention: overdue, waiting, partly delivered,
+  "Overview" / "Pārskats"               orders that need attention: promised date passed without an arrival, waiting, partly delivered,
                                         delivery notes without an order, and what arrived recently
   "Incoming goods" / "Ienākošās preces" delivery notes by week, with their lines
 
@@ -31,14 +31,14 @@ TEXT = {
         "ov_title": "Orders overview", "in_title": "Incoming goods",
         "updated": "Updated {when} by Claude from the sheets Orders and Arrived Orders. Don't edit here: this sheet "
                    "is rebuilt on every update.",
-        "k_open": "Open orders", "k_overdue": "Overdue", "k_soon": f"Due in {SOON_DAYS} days",
+        "k_open": "Open orders", "k_overdue": "Date passed, not received", "k_soon": f"Due in {SOON_DAYS} days",
         "k_recent": f"Arrived ({RECENT_DAYS} days)", "k_partial": "Partly / problems", "k_fill": "To fill in",
-        "s_overdue": "OVERDUE", "s_partial": "PARTLY DELIVERED OR PROBLEMS", "s_fill":
+        "s_overdue": "PROMISED DATE PASSED - NO ARRIVAL RECORDED (check whether it came)", "s_partial": "PARTLY DELIVERED OR PROBLEMS", "s_fill":
             "DELIVERY NOTE WITHOUT AN ORDER - fill in on the Orders sheet", "s_waiting": "WAITING FOR DELIVERY",
         "s_recent": f"ARRIVED IN THE LAST {RECENT_DAYS} DAYS",
         "h_ov": ["Delivery", "Order", "Project", "Supplier", "What", "Quantity", "Ordered", "Promised",
                  "Arrived", "Delivery note", "Delivery remarks", "Ordered by", "Order status"],
-        "d_overdue": "Overdue {n} d.", "d_waiting": "Waiting", "d_nodate": "Waiting (no date)",
+        "d_overdue": "Not recorded", "d_waiting": "Waiting", "d_nodate": "Waiting (no date)",
         "d_partial": "Partly", "d_problem": "Problem", "d_arrived": "Arrived", "d_fill": "To fill in",
         "none": "Nothing here.",
         "k_notes_week": "Delivery notes this week", "k_notes_30": "Delivery notes (30 days)",
@@ -55,14 +55,14 @@ TEXT = {
         "ov_title": "Pasūtījumu pārskats", "in_title": "Ienākošās preces",
         "updated": "Atjaunots {when} (Claude, no lapām Orders un Arrived Orders). Šeit nelabojiet - lapa tiek "
                    "pārrakstīta katrā atjaunošanā.",
-        "k_open": "Atvērti pasūtījumi", "k_overdue": "Nokavēti", "k_soon": f"Piegāde {SOON_DAYS} dienās",
+        "k_open": "Atvērti pasūtījumi", "k_overdue": "Datums pagājis, nav saņemts", "k_soon": f"Piegāde {SOON_DAYS} dienās",
         "k_recent": f"Saņemti ({RECENT_DAYS} d.)", "k_partial": "Daļēji / problēmas", "k_fill": "Jāaizpilda",
-        "s_overdue": "NOKAVĒTI", "s_partial": "DAĻĒJI PIEGĀDĀTI VAI AR PROBLĒMĀM",
+        "s_overdue": "SOLĪTAIS DATUMS PAGĀJIS - NAV SAŅEMŠANAS ATZĪMES (pārbaudiet, vai atvests)", "s_partial": "DAĻĒJI PIEGĀDĀTI VAI AR PROBLĒMĀM",
         "s_fill": "PAVADZĪME BEZ PASŪTĪJUMA - aizpildiet lapā Orders", "s_waiting": "GAIDA PIEGĀDI",
         "s_recent": f"SAŅEMTI PĒDĒJĀS {RECENT_DAYS} DIENĀS",
         "h_ov": ["Piegāde", "Pasūtījums", "Projekts", "Piegādātājs", "Kas", "Daudzums", "Pasūtīts", "Solītā piegāde",
                  "Saņemts", "Pavadzīme", "Piezīmes par piegādi", "Pasūtītājs", "Pasūtījuma statuss"],
-        "d_overdue": "Nokavēts {n} d.", "d_waiting": "Gaida", "d_nodate": "Gaida (nav datuma)",
+        "d_overdue": "Nav atzīmes", "d_waiting": "Gaida", "d_nodate": "Gaida (nav datuma)",
         "d_partial": "Daļēji", "d_problem": "Problēma", "d_arrived": "Saņemts", "d_fill": "Jāaizpilda",
         "none": "Nav.",
         "k_notes_week": "Pavadzīmes šonedēļ", "k_notes_30": "Pavadzīmes (30 d.)", "k_lines_30": "Pozīcijas (30 d.)",
@@ -87,8 +87,8 @@ NAVY, GREY_TXT = "1F4E78", "595959"
 FILL = {k: PatternFill("solid", fgColor=v) for k, v in {
     "red": "F8CBAD", "orange": "FCE4D6", "yellow": "FFF2CC", "green": "E2EFDA", "blue": "DDEBF7",
     "grey": "F2F2F2", "navy": NAVY, "white": "FFFFFF"}.items()}
-BAND = {"overdue": "C00000", "partial": "C65911", "fill": "BF8F00", "waiting": NAVY, "recent": "548235"}
-TILE = {"open": ("blue", NAVY), "overdue": ("red", "C00000"), "soon": ("orange", "C65911"),
+BAND = {"overdue": "806000", "partial": "C65911", "fill": "BF8F00", "waiting": NAVY, "recent": "548235"}
+TILE = {"open": ("blue", NAVY), "overdue": ("yellow", "806000"), "problem": ("red", "C00000"), "soon": ("orange", "C65911"),
         "recent": ("green", "375623"), "partial": ("orange", "C65911"), "fill": ("yellow", "7F6000")}
 THIN = Side(style="thin", color="D9D9D9")
 LINE = Border(bottom=THIN)
@@ -269,7 +269,7 @@ def _build_orders(wb: Workbook, t: dict, orders: list[dict], lines: list[dict], 
                 continue
             key, label = "recent", t["d_arrived"]
         elif due and due < today:
-            key, label = "overdue", t["d_overdue"].format(n=(today - due).days)
+            key, label = "overdue", t["d_overdue"]
         else:
             key, label = "waiting", t["d_waiting"] if due else t["d_nodate"]
             if due and (due - today).days <= SOON_DAYS:
@@ -305,7 +305,7 @@ def _build_orders(wb: Workbook, t: dict, orders: list[dict], lines: list[dict], 
     hr = 7
     _header(ws, hr, headers)
     r = hr + 1
-    status_fill = {"overdue": "red", "partial": "orange", "fill": "yellow", "waiting": "white", "recent": "green"}
+    status_fill = {"overdue": "yellow", "partial": "orange", "fill": "yellow", "waiting": "white", "recent": "green"}
     for key, title in (("overdue", t["s_overdue"]), ("partial", t["s_partial"]), ("fill", t["s_fill"]),
                        ("waiting", t["s_waiting"]), ("recent", t["s_recent"])):
         items = groups[key]
@@ -331,8 +331,6 @@ def _build_orders(wb: Workbook, t: dict, orders: list[dict], lines: list[dict], 
             lc.fill = FILL[status_fill[key]]
             lc.font = Font(bold=True, color=BAND[key] if key != "waiting" else NAVY)
             ws.cell(r, 2).font = Font(bold=True)
-            if key == "overdue":
-                ws.cell(r, 8).font = Font(bold=True, color="C00000")
             if remarks:
                 ws.cell(r, 11).font = Font(color="C00000")
             r += 1
@@ -372,7 +370,7 @@ def _build_incoming(wb: Workbook, t: dict, orders: list[dict], lines: list[dict]
     tiles = [(t["k_notes_week"], sum(1 for n in notes.values() if n["date"] >= week_start), "open"),
              (t["k_notes_30"], len(last30), "recent"),
              (t["k_lines_30"], sum(len(n["lines"]) for n in last30), "open"),
-             (t["k_problems"], sum(1 for n in last30 if has_problem(n)), "overdue"),
+             (t["k_problems"], sum(1 for n in last30 if has_problem(n)), "problem"),
              (t["k_noorder"], sum(1 for n in notes.values() if no_order(n)), "fill")]
 
     headers = t["h_in"]

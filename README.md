@@ -322,8 +322,22 @@ contact it finds in emails that isn't on the list yet.
 - Existing contacts only get **empty** cells filled, so your own corrections are
   never overwritten.
 
-**Processed Emails** (last sheet, technical). Every email Claude has reviewed.
-Delete a row there to make Claude read that email again.
+**Overview and Incoming goods** (first two sheets, read-only). Rebuilt on every
+update, so they are always current:
+- *Overview*: summary tiles, then orders grouped as promised date passed without an arrival, partly delivered or with
+  problems, delivery notes without an order, waiting for delivery, and arrived in the
+  last 14 days. Each order shows its delivery note numbers and any missing or damaged
+  items.
+- *Incoming goods*: delivery notes of the last 90 days, by week, each with its lines
+  and their condition.
+
+A Latvian workbook (one with the *Instrukcija* sheet) gets them in Latvian:
+*Pārskats* and *Ienākošās preces*. Don't type into them: they are overwritten.
+
+**Already read emails** are remembered **on the Outlook PC only**
+(`%LOCALAPPDATA%\claude-outlook\state`), not in the shared workbook. Workbooks from
+earlier versions have a *Processed Emails* sheet; it is moved there on the next
+update. To have an email read again, ask Claude to include already read emails.
 
 You can sort, filter, format and **add your own columns or sheets**; Claude keeps
 them. Information from an older email never overwrites newer information.
@@ -343,7 +357,7 @@ them. Information from an older email never overwrites newer information.
 
 Keep in mind:
 
-- **Only Claude edits the Orders and Processed Emails sheets.** If a colleague
+- **Only Claude edits the Orders, Overview and Incoming goods sheets.** If a colleague
   changes the same file while Claude is writing it, OneDrive can end up with two
   versions ("conflict copy"). That's why sharing with *Can view* is recommended.
   Notes from others are best kept in a separate workbook.

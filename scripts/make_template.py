@@ -41,7 +41,9 @@ INSTRUCTIONS_EN = [
     ("Orders", "Orders placed with suppliers - one row per order (from emails)."),
     ("Arrived Orders", "Goods received - one row per delivery-note line (from a photo of the delivery note)."),
     ("Supplier Contacts", "Supplier contact people - from email signatures; new contacts are added automatically."),
-    ("Processed Emails", "Technical sheet: emails Claude has already read. Delete a row to have that email read again."),
+    ("Overview", "Read-only summary, rebuilt on every update: overdue and waiting orders, partly delivered, delivery notes without an order, recent arrivals."),
+    ("Incoming goods", "Read-only list of delivery notes by week, with their lines and problems."),
+    ("Already read emails", "Kept on the Outlook PC only (not in this file). Ask Claude to read an email again if needed."),
     ("", None),
     ("ORDERS - columns", "h"),
     ("Order No", "Order number as written in the email. If there is none: project no. + what, e.g. 'A26-01 Glass'."),
@@ -86,7 +88,9 @@ INSTRUCTIONS_LV = [
     ("Orders", "Piegādātājiem veiktie pasūtījumi - viena rinda katram pasūtījumam (no e-pastiem)."),
     ("Arrived Orders", "Saņemtās preces - viena rinda katrai pavadzīmes pozīcijai (no pavadzīmes foto)."),
     ("Supplier Contacts", "Piegādātāju kontaktpersonas - no e-pastu parakstiem; jauni kontakti tiek pievienoti automātiski."),
-    ("Processed Emails", "Tehniskā lapa: e-pasti, ko Claude jau izskatījis. Izdzēsiet rindu, lai e-pastu nolasītu vēlreiz."),
+    ("Pārskats", "Kopsavilkums (tikai lasīšanai, atjaunojas katrā atjaunošanā): nokavētie un gaidāmie pasūtījumi, daļējas piegādes, pavadzīmes bez pasūtījuma, nesen saņemtais."),
+    ("Ienākošās preces", "Pavadzīmes pa nedēļām ar pozīcijām un problēmām (tikai lasīšanai)."),
+    ("Izlasītie e-pasti", "Glabājas tikai datorā ar Outlook (ne šajā failā). Ja e-pasts jānolasa vēlreiz, palūdziet Claude."),
     ("", None),
     ("ORDERS - kolonnas", "h"),
     ("Order No", "Pasūtījuma numurs, kā rakstīts e-pastā. Ja numura nav: projekta nr. + kas, piem. 'A26-01 Stikli'."),
@@ -184,6 +188,8 @@ def build(path: Path, lang: str = "en") -> Path:
             ins.cell(i, 2, b).alignment = Alignment(wrap_text=True, vertical="top")
             ins.cell(i, 1).font = Font(bold=True)
     ins["A1"].font = Font(bold=True, size=16, color="1F4E78")
+    from outlook_mcp.overview import build_overview  # noqa: E402
+    build_overview(wb)
     wb.active = 0
     wb.save(path)
     return path
